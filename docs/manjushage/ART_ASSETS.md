@@ -159,3 +159,8 @@ AUD-013-GAME：audio/wistful_demo.wav（生成物、ZIP同梱）、tools/build_w
 - **UI-018**：`art/ui/chat_ui_atlas_20261106.png`、`title_logo_extended_v01.png`、`launch_button_v01.png`。原本来歴・取り込み方法: `art/ui/README_CHAT_IMPORT.md`。ユーザー提供チャット素材を無加工で保管した参照／試作用UI画像。正式ロゴ・人物設定・画像内の文言の正史化はしない。
 - **STG-CONCEPT-001**：`art/concept/eight_stage_retro_pixel_concepts_20261106.png`。原本: ユーザー提供の8ステージ・レトロピクセル構成画像。制作方法: 無加工で保管。状態: 8面背景・敵・ボスの視覚的検討用参考。描かれた未承認人物、名称、物語設定を正史として採用しない。
 
+
+## 2026-12-02 第1面ステージ画面と管制幕間
+- 第1面：従来の宇宙画像とコンセプトボードの既存環境帯を使用。端をフェードし、`visual_v09.gd` の手描きの根と別の速度で動かす。新規の正式デザイン追加ではない。
+- 管制幕間：左は既存の選択画面素材の人物部分。右は差し替え可能な仮影絵。採用するムゥの原画が確定したら `art/active/intermission_muu.png` にPNGを置ける。
+- `art/v09/originals/` の3枚は出所確認・編集に用いる原本としてGitに保全。ゲームの取り込み・配布には含めない。
