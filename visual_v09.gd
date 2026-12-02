@@ -4,6 +4,7 @@ extends RefCounted
 var cosmos: Texture2D
 var atlas: Texture2D
 var stage_concepts: Texture2D
+var red_echo_panorama: Texture2D
 var creatures=[]
 var blasts=[]
 var hits=[]
@@ -20,9 +21,13 @@ func slot_or(key:String, fallback:String) -> Texture2D:
 	if FileAccess.file_exists(flat):
 		var image=Image.load_from_file(flat)
 		if image and not image.is_empty(): return ImageTexture.create_from_image(image)
+	if ResourceLoader.exists(fallback):
+		var texture := load(fallback) as Texture2D
+		if texture:
+			return texture
 	var fallback_image=Image.load_from_file(fallback)
 	if fallback_image and not fallback_image.is_empty(): return ImageTexture.create_from_image(fallback_image)
-	return load(fallback) if ResourceLoader.exists(fallback) else null
+	return null
 
 func setup():
 	cosmos=slot_or("v09_cosmos","res://art/v09/cosmos.png")
@@ -31,7 +36,51 @@ func setup():
 	# Stage 1 environment strip is used here as a dim, non-colliding backdrop;
 	# the other seven rows remain concept material, not playable stage claims.
 	stage_concepts=slot_or("stage_concept_board","res://art/concept/eight_stage_retro_pixel_concepts_20261106.png")
+	red_echo_panorama = bake_red_echo_panorama()
 	for i in range(4):creatures.append(slot_or("v09_enemy_"+str(i),"res://art/v09/enemy-"+str(i)+".png"))
+
+# Fade the panorama into the star field instead of placing a rectangular
+# slice of the concept board across the playfield. This runs only at setup.
+func bake_red_echo_panorama() -> Texture2D:
+	if stage_concepts == null:
+		return null
+	var source := stage_concepts.get_image()
+	var crop := Rect2i(180, 0, 635, 116)
+	if source == null or not Rect2i(Vector2i.ZERO, source.get_size()).encloses(crop):
+		return null
+	var image := source.get_region(crop)
+	image.convert(Image.FORMAT_RGBA8)
+	for y in range(image.get_height()):
+		var fade := smoothstep(0.0, 22.0, float(y)) * (1.0 - smoothstep(39.0, 111.0, float(y)))
+		for x in range(image.get_width()):
+			var c := image.get_pixel(x, y)
+			c.a *= fade * smoothstep(0.0, 36.0, float(mini(x, 634 - x)))
+			image.set_pixel(x, y, c)
+	return ImageTexture.create_from_image(image)
+
+# Decorative silhouettes only: these sit behind player and hostile projectiles.
+func red_echo_roots(g):
+	for i in range(5):
+		var x := floorf(fposmod(i * 173.0 - g.travel * .16, 865.0)) - 90.0
+		var lower := i % 2 == 0
+		var sign_y := -1.0 if lower else 1.0
+		var y := 331.0 if lower else 46.0
+		var crest := 42.0 + (i * 17) % 38
+		var root_points := PackedVector2Array()
+		var rim := PackedVector2Array()
+		for j in range(12):
+			var t := float(j) / 11.0
+			var root_x := floorf(x + t * (88 + i * 4))
+			var root_y := floorf(y + sign_y * sin(t * PI * .81) * crest)
+			root_points.append(Vector2(root_x, root_y))
+			rim.append(Vector2(root_x, root_y + sign_y * 3))
+		g.draw_polyline(root_points, Color("180e23", .88), 10.0)
+		g.draw_polyline(rim, Color("623444", .68), 2.0)
+		g.draw_polyline(root_points, Color("39243c", .78), 3.0)
+		for j in [4, 7, 10]:
+			var p := rim[j]
+			var glow := .31 + .13 * sin(g.clock * 1.35 + i + j)
+			g.draw_rect(Rect2(p, Vector2(3, 1)), Color("be735e", glow))
 
 func update(dt):
 	for e in blasts:e.age+=dt
@@ -61,17 +110,18 @@ func explode(pos,amount):
 func background(g):
 	g.draw_rect(Rect2(0,0,640,360),Color("080d21"))
 	g.draw_texture(cosmos,Vector2(-36-floor(sin(g.travel*.0006)*24),-36),Color(.63,.65,.78,1))
-	if g.bio_route and stage_concepts:
-		# Source rect 180..815 / 0..116 is the Stage 1 scenery only: it omits
-		# the board title, tile previews, and boss progression samples.
-		g.draw_texture_rect_region(stage_concepts,Rect2(0,37,640,117),Rect2(180,0,635,116),Color(1,.74,.78,.44))
-		g.draw_rect(Rect2(0,37,640,117),Color("250c18",.20))
-	for i in range(5):
-		var x=fposmod(i*193-g.travel*.11,960)-160
-		var points=PackedVector2Array()
-		for j in range(13):points.append(Vector2(x+j*8,110+(i*67)%150+sin(j*.19+i)*36+sin(g.clock*.6+i)*3))
-		g.draw_polyline(points,Color(.3,.18,.32,.34),5)
-		g.draw_polyline(points,Color(.54,.3,.37,.25),1)
+	if g.bio_route and g.current_stage == 1 and g.mode != "menu" and not g.vertical.active:
+		if red_echo_panorama:
+			var drift := floorf(sin(g.travel * .0009) * 19.0)
+			g.draw_texture_rect(red_echo_panorama, Rect2(drift - 38, 40, 716, 172), false, Color(1, .77, .83, .81), false)
+		red_echo_roots(g)
+	else:
+		for i in range(5):
+			var x=fposmod(i*193-g.travel*.11,960)-160
+			var points=PackedVector2Array()
+			for j in range(13):points.append(Vector2(x+j*8,110+(i*67)%150+sin(j*.19+i)*36+sin(g.clock*.6+i)*3))
+			g.draw_polyline(points,Color(.3,.18,.32,.34),5)
+			g.draw_polyline(points,Color(.54,.3,.37,.25),1)
 	for i in range(24):
 		var x=fposmod(i*139-g.travel*.25,700)-30
 		var y=fposmod(i*47+(g.clock*11 if g.vertical.active else sin(g.clock*.6+i)*5),290)+40
@@ -186,7 +236,7 @@ func projectile(g,b,hostile=false):
 			if kind=="ring":
 				# Ring bullets carry the P05 pattern; draw them larger so the
 				# expanding wheel reads at a glance.
-				g.draw_texture_rect(tex, Rect2(-10, -10, 20, 20))
+				g.draw_texture_rect(tex, Rect2(-10, -10, 20, 20), false, Color.WHITE, false)
 			else:
 				g.draw_texture(tex, -tex.get_size() / 2)
 		elif kind=="needle":
@@ -380,7 +430,10 @@ func draw(g):
 	hud(g)
 	if g.vertical.active and (g.vertical.age<2 or g.vertical.age>g.vertical.duration-2):
 		g.japanese("進路転換：上へ射撃" if g.vertical.age<2 else "進路転換：右へ射撃",Vector2(217,177),17,Color("f1dfbe"))
-	if g.slice_mode and g.elapsed<4:g.japanese("赤い残響",Vector2(40,100),27,Color("f0ddd0"))
+	if g.slice_mode and g.elapsed<4 and g.boss.is_empty() and not g.vertical.active:
+		g.draw_rect(Rect2(18,54,132,24),Color("0a101f",.92))
+		g.draw_rect(Rect2(18,54,2,24),Color("d3757c"))
+		g.japanese("01   赤い残響",Vector2(27,71),15,Color("f0ddd0"))
 	if g.mode=="pause":
 		g.draw_rect(Rect2(0,100,640,150),Color(0,.02,.06,.9))
 		g.centered("PAUSED / START TO RESUME",160,g.WHITE,2)

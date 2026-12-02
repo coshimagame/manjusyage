@@ -42,6 +42,15 @@ const AmbientStageMusic=preload("res://ambient_stage_music.gd")
 var briefing_stage=1
 var briefing_slot=0
 var briefing_chars=[0,1,2]
+const CONTROL_LINES = [
+	[true, "帰還を確認した。まず機体を休ませよう。"],
+	[false, "了解。赤い光の向こうに、まだ道が見える。"],
+	[true, "次の境界へ進める。準備ができたら出撃だ。"],
+]
+const CONTROL_PILOT_RECTS = [Rect2(24,70,218,202),Rect2(572,70,220,202),Rect2(1110,70,202,202)]
+var control_line := 0
+var control_pilot := 0
+var control_muu: Texture2D
 var launch_chars=[]
 var status_slot=0
 var status_return_mode="play"
@@ -231,6 +240,9 @@ func _ready():
 			for i in range(enemies.size()):
 				enemies[i].pos.x=438+i*34
 				enemies[i].cool=.34+i*.045
+		if screenshot_mode == "intermission":
+			mode="intermission"
+			control_pilot=int(players[0].character)
 		if screenshot_mode == "status": mode="status"
 		if screenshot_mode == "archive":
 			mode="status"
@@ -245,12 +257,16 @@ func _ready():
 	queue_redraw()
 
 func image_texture_from_file(path:String)->Texture2D:
+	if ResourceLoader.exists(path):
+		var texture := load(path) as Texture2D
+		if texture: return texture
+	if not FileAccess.file_exists(path): return null
 	var image=Image.load_from_file(path)
 	return ImageTexture.create_from_image(image) if image and not image.is_empty() else null
 
 func ui_texture(key:String, fallback:String)->Texture2D:
 	var flat="res://art/active/"+key+".png"
-	if FileAccess.file_exists(flat):
+	if FileAccess.file_exists(flat) or ResourceLoader.exists(flat):
 		var override=image_texture_from_file(flat)
 		if override!=null: return override
 	return image_texture_from_file(fallback)
@@ -420,7 +436,7 @@ func tell(message, duration = 3.0):
 
 func start_game(p_stage:=-1):
 	if p_stage>=1: current_stage=clampi(p_stage,1,8)
-	if slice_mode: current_stage=1
+	if current_stage > 1: slice_mode = false
 	menu_stage=current_stage
 	bio.reset()
 	vertical.reset()
@@ -515,6 +531,13 @@ func _input(event):
 			if key in [KEY_DOWN,KEY_S]: briefing_slot = mini(count-1,briefing_slot+1)
 			if key in [KEY_ENTER,KEY_SPACE]: launch_from_select()
 			if key == KEY_ESCAPE: mode = "menu"
+		elif mode == "clear" and current_stage == 1 and bio_route:
+			if key in [KEY_ENTER,KEY_SPACE]: open_control_room()
+			elif key == KEY_R: replay_with_current_pilots()
+			elif key == KEY_ESCAPE: mode="menu"; track("title")
+		elif mode == "intermission":
+			if key in [KEY_ENTER,KEY_SPACE]: advance_control_room()
+			elif key == KEY_ESCAPE: launch_from_briefing()
 		elif mode == "menu":
 			if key in [KEY_LEFT,KEY_A]: count = maxi(1,count-1)
 			if key in [KEY_RIGHT,KEY_D]: count = mini(3,count+1)
@@ -576,6 +599,25 @@ func special_analysis(p):
 
 # BRIEFING-001: post-clear briefing. Stage availability lives in
 # briefing_progress; this only moves the game between modes.
+func replay_with_current_pilots():
+	launch_chars=players.map(func(p): return int(p.character))
+	start_game()
+
+func open_control_room():
+	if result_delay > 0.0 or not briefing_progress.can_launch(2): return
+	open_briefing(2)
+	control_pilot = int(briefing_chars[0])
+	control_line = 0
+	var path := "res://art/active/intermission_muu.png"
+	control_muu = ui_texture("intermission_muu", path) if FileAccess.file_exists(path) or ResourceLoader.exists(path) else null
+	mode = "intermission"
+
+func advance_control_room():
+	if control_line + 1 < CONTROL_LINES.size():
+		control_line += 1
+	else:
+		launch_from_briefing()
+
 func open_briefing(stage):
 	briefing_stage=stage
 	briefing_chars=[]
@@ -685,6 +727,13 @@ func _process(dt):
 			elif right: status_slot=(status_slot+1)%maxi(1,players.size()); archive_page=false
 			elif x and players[status_slot].character==2: archive_page=not archive_page
 			elif a and archive_page: archive_cursor=(archive_cursor+1)%MafioArchive.ENTRIES.size()
+		elif mode == "clear" and current_stage == 1 and bio_route:
+			if start or a: open_control_room()
+			elif x: replay_with_current_pilots()
+			elif b: mode="menu"; track("title")
+		elif mode == "intermission":
+			if b: launch_from_briefing()
+			elif start or a: advance_control_room()
 		elif start or a: start_game()
 	if mode == "play":
 		update_game(minf(dt,.05))
@@ -1141,6 +1190,9 @@ func background():
 		draw_rect(Rect2(x+30,top+12,3,23),Color("58b4bb"))
 
 func _draw():
+	if mode=="intermission":
+		draw_control_room()
+		return
 	if mode=="status":
 		draw_status_screen()
 		return
@@ -1625,5 +1677,56 @@ func draw_result():
 	centered("%07d"%score,153,WHITE,4)
 	centered(str(count)+" PILOTS / "+str(gates_done)+" RELAYS / "+str(int(elapsed))+" SECONDS",198,COLORS[2])
 	centered("LOCAL BEST  %07d"%high_scores[count-1],223,DIM)
-	centered("ENTER / A : FLY AGAIN",269,WHITE)
-	centered("ESC : TITLE",289,DIM)
+	if mode=="clear" and current_stage==1 and bio_route:
+		japanese("ENTER / A：管制と通信    R / X：もう一度",Vector2(168,270),13,WHITE)
+	else:
+		centered("ENTER / A : FLY AGAIN",269,WHITE)
+	centered(("ESC / B : TITLE" if mode=="clear" and current_stage==1 and bio_route else "ESC : TITLE"),289,DIM)
+
+# Temporary first-stage comms; established selection art is reused without
+# altering originals. The Muu illustration is an explicit swappable stand-in.
+func draw_control_room():
+	var on_right: bool = CONTROL_LINES[control_line][0]
+	var signal_col := Color("f3b177")
+	var pilot_col := Color("75bed2")
+	draw_rect(Rect2(0,0,640,360),Color("080e1d"))
+	for y in range(50,241,8):
+		draw_line(Vector2(28,y),Vector2(612,y),Color("21324a", .36),1)
+	text_at("STAGE 01 CLEAR   /   CONTROL LINK 02",Vector2(28,22),signal_col,2)
+	draw_line(Vector2(28,44),Vector2(612,44),Color("6c4555"),1)
+	for side in range(2):
+		var is_right := side == 1
+		var active := on_right == is_right
+		var col := signal_col if is_right else pilot_col
+		var pos := Vector2(28 if side==0 else 432,61)
+		draw_rect(Rect2(pos,Vector2(180,166)),Color("101b2e"))
+		draw_rect(Rect2(pos,Vector2(180,166)),Color(col, 1.0 if active else .32),false,2)
+		draw_rect(Rect2(pos+Vector2(1,1),Vector2(22,3)),col)
+		var port := Rect2(pos+Vector2(31,15),Vector2(118,114))
+		var tint := Color.WHITE if active else Color(.50,.58,.64)
+		if not is_right and character_system_ui:
+			draw_texture_rect_region(character_system_ui,port,CONTROL_PILOT_RECTS[control_pilot],tint)
+		elif is_right and control_muu:
+			draw_texture_rect(control_muu,port,false,tint)
+		else:
+			draw_control_silhouette(port.get_center(),Color(col, .95 if active else .44))
+		japanese("ムゥ" if is_right else PILOT_NAMES[control_pilot],pos+Vector2(15,153),15,col)
+		if active: text_at("ON AIR",pos+Vector2(123,146),col)
+	for i in range(19):
+		var h := floorf(4.0 + absf(sin(i * .82 + clock * 4.0)) * (22.0 if i%4==0 else 12.0))
+		draw_rect(Rect2(237+i*9,144-h*.5,3,h),Color(signal_col if on_right else pilot_col,.66))
+	draw_rect(Rect2(28,240,584,82),Color("121d30"))
+	draw_rect(Rect2(28,240,584,82),Color("695264"),false,1)
+	japanese("ムゥ" if on_right else PILOT_NAMES[control_pilot],Vector2(47,266),15,signal_col if on_right else pilot_col)
+	japanese(CONTROL_LINES[control_line][1],Vector2(47,296),16,WHITE)
+	text_at("%02d / %02d" % [control_line+1, CONTROL_LINES.size()],Vector2(546,257),DIM)
+	japanese("ENTER / A：次へ    ESC / B：会話を飛ばして第2面へ",Vector2(139,343),12,DIM)
+
+func draw_control_silhouette(p: Vector2, ink: Color):
+	# Pixel silhouette, not a finalized character portrait.
+	draw_colored_polygon(PackedVector2Array([p+Vector2(-39,51),p+Vector2(-33,33),p+Vector2(-19,25),p+Vector2(-13,16),p+Vector2(-23,1),p+Vector2(-21,-23),p+Vector2(-11,-35),p+Vector2(10,-35),p+Vector2(23,-25),p+Vector2(25,-7),p+Vector2(18,16),p+Vector2(15,24),p+Vector2(35,32),p+Vector2(42,51)]),Color("233248"))
+	draw_polyline(PackedVector2Array([p+Vector2(-21,-20),p+Vector2(-11,-32),p+Vector2(10,-32),p+Vector2(20,-24)]),ink,2)
+	draw_rect(Rect2(p+Vector2(-23,-14),Vector2(45,8)),Color("091325"))
+	draw_rect(Rect2(p+Vector2(-16,-12),Vector2(28,2)),ink)
+	draw_rect(Rect2(p+Vector2(18,-8),Vector2(8,15)),ink)
+	draw_line(p+Vector2(19,7),p+Vector2(9,14),ink,2)
