@@ -28,6 +28,12 @@ func run():
 		game.result_delay = 0.0
 		key(game, KEY_ENTER)
 		assert(game.mode == "intermission" and game.control_pilot == 2)
+		assert(is_zero_approx(game.control_scroll), "Scrolling should reset for each call")
+		var old_travel: float = game.travel
+		var old_elapsed: float = game.elapsed
+		game._process(0.5)
+		assert(game.control_scroll > 0.0 and game.control_line == 0)
+		assert(game.travel == old_travel and game.elapsed == old_elapsed, "Scenery movement must not advance the game simulation")
 		if count == 2:
 			key(game, KEY_ESCAPE)
 		else:

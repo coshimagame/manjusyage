@@ -84,3 +84,26 @@ func reload():
 
 func texture(key: String) -> Texture2D:
 	return images.get(key, null) as Texture2D
+
+# Adopted v0.9 playtest hulls, in pilot order. Required, not optional slots:
+# a broken import must fail rather than quietly restoring a generic hull.
+const HORIZONTAL_HULLS = [
+	preload("res://art/active/ships/cormii_muu_v02_h.png"),
+	preload("res://art/active/ships/jiyoza_muu_v02_h.png"),
+	preload("res://art/active/ships/mafio_gold_black_v03_h.png"),
+]
+const VERTICAL_HULLS = [
+	preload("res://art/active/ships/cormii_muu_v02_v.png"),
+	preload("res://art/active/ships/jiyoza_muu_v02_v.png"),
+	preload("res://art/active/ships/mafio_gold_black_v02.png"),
+]
+const HORIZONTAL_HULL_CROPS = [Rect2(263,124,1499,535), Rect2(138,201,1720,424), Rect2(262,107,1491,573)]
+const VERTICAL_HULL_CROPS = [Rect2(184,108,1399,670), Rect2(256,72,1522,638), Rect2(151,135,1472,615)]
+
+static func pilot_hull(character: int, vertical_view: bool) -> AtlasTexture:
+	var hull := AtlasTexture.new()
+	var index := clampi(character, 0, HORIZONTAL_HULLS.size()-1)
+	hull.atlas = VERTICAL_HULLS[index] if vertical_view else HORIZONTAL_HULLS[index]
+	hull.region = VERTICAL_HULL_CROPS[index] if vertical_view else HORIZONTAL_HULL_CROPS[index]
+	hull.filter_clip = true
+	return hull

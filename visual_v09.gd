@@ -2,7 +2,9 @@ extends RefCounted
 
 # Candidate art, not canon. Native-size detail is redrawn over registered sprites.
 var cosmos: Texture2D
-var atlas: Texture2D
+const ArtCatalog = preload("res://art_catalog.gd")
+var horizontal_hulls: Array[AtlasTexture] = []
+var vertical_hulls: Array[AtlasTexture] = []
 var stage_concepts: Texture2D
 var red_echo_panorama: Texture2D
 var creatures=[]
@@ -31,7 +33,11 @@ func slot_or(key:String, fallback:String) -> Texture2D:
 
 func setup():
 	cosmos=slot_or("v09_cosmos","res://art/v09/cosmos.png")
-	atlas=slot_or("v09_ship_atlas","res://art/v09/ship-atlas.png")
+	horizontal_hulls.clear()
+	vertical_hulls.clear()
+	for pilot in range(3):
+		horizontal_hulls.append(ArtCatalog.pilot_hull(pilot,false))
+		vertical_hulls.append(ArtCatalog.pilot_hull(pilot,true))
 	# STG-CONCEPT-001 is a user-supplied eight-stage concept board. Only its
 	# Stage 1 environment strip is used here as a dim, non-colliding backdrop;
 	# the other seven rows remain concept material, not playable stage claims.
@@ -59,9 +65,9 @@ func bake_red_echo_panorama() -> Texture2D:
 	return ImageTexture.create_from_image(image)
 
 # Decorative silhouettes only: these sit behind player and hostile projectiles.
-func red_echo_roots(g):
+func red_echo_roots(g,travel: float):
 	for i in range(5):
-		var x := floorf(fposmod(i * 173.0 - g.travel * .16, 865.0)) - 90.0
+		var x := floorf(fposmod(i * 173.0 - travel * .16, 865.0)) - 90.0
 		var lower := i % 2 == 0
 		var sign_y := -1.0 if lower else 1.0
 		var y := 331.0 if lower else 46.0
@@ -107,86 +113,89 @@ func explode(pos,amount):
 	var size=2 if amount>=80 else (1 if amount>=28 else 0)
 	if blasts.size()<24:blasts.append({"pos":pos,"size":size,"age":0.0,"life":[.7,1.1,2.7][size]})
 
-func background(g):
+func background(g, scroll_offset: float = 0.0, scenery_only: bool = false):
+	var travel := float(g.travel) + scroll_offset
 	g.draw_rect(Rect2(0,0,640,360),Color("080d21"))
-	g.draw_texture(cosmos,Vector2(-36-floor(sin(g.travel*.0006)*24),-36),Color(.63,.65,.78,1))
-	if g.bio_route and g.current_stage == 1 and g.mode != "menu" and not g.vertical.active:
+	g.draw_texture(cosmos,Vector2(-36-floor(sin(travel*.0006)*24),-36),Color(.63,.65,.78,1))
+	if g.bio_route and g.current_stage == 1 and g.mode != "menu" and (scenery_only or not g.vertical.active):
 		if red_echo_panorama:
-			var drift := floorf(sin(g.travel * .0009) * 19.0)
+			var drift := floorf(sin(travel * .0009) * 19.0)
 			g.draw_texture_rect(red_echo_panorama, Rect2(drift - 38, 40, 716, 172), false, Color(1, .77, .83, .81), false)
-		red_echo_roots(g)
+		red_echo_roots(g,travel)
 	else:
 		for i in range(5):
-			var x=fposmod(i*193-g.travel*.11,960)-160
+			var x=fposmod(i*193-travel*.11,960)-160
 			var points=PackedVector2Array()
 			for j in range(13):points.append(Vector2(x+j*8,110+(i*67)%150+sin(j*.19+i)*36+sin(g.clock*.6+i)*3))
 			g.draw_polyline(points,Color(.3,.18,.32,.34),5)
 			g.draw_polyline(points,Color(.54,.3,.37,.25),1)
 	for i in range(24):
-		var x=fposmod(i*139-g.travel*.25,700)-30
+		var x=fposmod(i*139-travel*.25,700)-30
 		var y=fposmod(i*47+(g.clock*11 if g.vertical.active else sin(g.clock*.6+i)*5),290)+40
 		g.draw_line(Vector2(x,y),Vector2(x+2,y-1),Color(.6,.43,.49,.35))
-	if g.mode=="menu":return
+	if scenery_only or g.mode=="menu":return
 	if g.vertical.active:
 		for side in [0,1]:
 			for j in range(7):
 				var y=fposmod(j*67+g.vertical.age*46,470)-65
 				g.draw_texture_rect(creatures[3],Rect2(-18 if side==0 else 612,y,48,60),false,Color(.28,.32,.45,1))
-	elif g.travel>=500:
+	elif travel>=500:
 		# Keep a smooth four-pixel contour, then lay the expensive texture in broader
 		# bands behind it. This retains the breathing cave silhouette at 640x360.
 		var ceiling_edge=PackedVector2Array()
 		var floor_edge=PackedVector2Array()
 		for x in range(0,641,4):
-			var top=g.bio.ceiling(x,g.travel,g.clock)
-			var bottom=g.bio.floor_y(x,g.travel,g.clock)
+			var top=g.bio.ceiling(x,travel,g.clock)
+			var bottom=g.bio.floor_y(x,travel,g.clock)
 			ceiling_edge.append(Vector2(x,top-2))
 			floor_edge.append(Vector2(x,bottom+1))
 		for x in range(0,640,8):
-			var top=g.bio.ceiling(x,g.travel,g.clock)
-			var bottom=g.bio.floor_y(x,g.travel,g.clock)
-			g.draw_texture_rect_region(cosmos,Rect2(x,36,8,maxf(0,top-36)),Rect2(fposmod(x+g.travel*.4,760),0,8,70),Color(.65,.55,.65,1))
-			g.draw_texture_rect_region(cosmos,Rect2(x,bottom,8,337-bottom),Rect2(fposmod(x+g.travel*.4,760),345,8,80),Color(.65,.55,.65,1))
+			var top=g.bio.ceiling(x,travel,g.clock)
+			var bottom=g.bio.floor_y(x,travel,g.clock)
+			g.draw_texture_rect_region(cosmos,Rect2(x,36,8,maxf(0,top-36)),Rect2(fposmod(x+travel*.4,760),0,8,70),Color(.65,.55,.65,1))
+			g.draw_texture_rect_region(cosmos,Rect2(x,bottom,8,337-bottom),Rect2(fposmod(x+travel*.4,760),345,8,80),Color(.65,.55,.65,1))
 		g.draw_polyline(ceiling_edge,Color("a46b76"),3)
 		g.draw_polyline(floor_edge,Color("b17c83"),2)
 
+func hull_for(character: int, rotation: float) -> AtlasTexture:
+	var hulls := vertical_hulls if not is_zero_approx(rotation) else horizontal_hulls
+	return hulls[clampi(character,0,2)]
+
 func ship(g,p,index,rotation=0.0,scale_factor=1.0):
-	var direction=p.get("motion",Vector2.ZERO)
-	var state=1 if direction.y<-.2 else (2 if direction.y>.2 else (3 if direction.x>.2 else 0))
-	if p.get("cool",0)>.085 and state==0:state=4
-	if p.get("digest",0)>0 or p.get("burst",0)>0:state=5
-	var tint=g.COLORS[p.color]
+	var character := int(p.get("character",index))
+	var hull := hull_for(character,rotation)
+	var native := hull.get_size()
+	var size := (native * minf(56.0/native.x,29.0/native.y)).round()
+	var tint: Color = g.COLORS[p.color]
+	var in_flight: bool = g.mode in ["play","pause","clear","over"]
+	var flashing: bool = p.get("inv",0)>0 and int(g.clock*12)%2==0
+	var modulation := Color(1,1,1,.66) if flashing else Color.WHITE
 	g.draw_set_transform(p.pos.round(),rotation,Vector2.ONE*scale_factor)
-	for side in [-1,1]:
-		var length=10+int(g.clock*24)%3*3+int(direction.x>0)*7
-		g.draw_colored_polygon(PackedVector2Array([Vector2(-23,side*7-2),Vector2(-26-length,side*7),Vector2(-23,side*7+3)]),Color("375778"))
-		g.draw_line(Vector2(-24,side*7),Vector2(-24-length*.7,side*7),tint,2)
-		g.draw_line(Vector2(-24,side*7),Vector2(-29,side*7),Color("fff3d5"),1)
-	var modulation=Color(.55,.78,1,.7) if p.get("inv",0)>0 and int(g.clock*12)%2==0 else Color.WHITE
-	g.draw_texture_rect_region(atlas,Rect2(-28,-18,56,36),Rect2(state*56,0,56,36),modulation)
-	# Hand-placed native cockpit, armor seams, nozzles and muzzle stay legible.
-	g.draw_line(Vector2(-6,-4),Vector2(5,-3),Color("90e2df"),1)
-	g.draw_line(Vector2(6,-2),Vector2(17,-1),Color("eee1bf"),1)
-	g.draw_line(Vector2(3,3),Vector2(19,2),Color("384451"),1)
-	for side in [-1,1]:
-		g.draw_rect(Rect2(21,side*2-1,5,2),Color("111b2a"))
-		g.draw_rect(Rect2(-19,side*7-1,3,2),tint)
-	if p.get("cool",0)>.085:
-		g.draw_colored_polygon(PackedVector2Array([Vector2(26,-3),Vector2(36,0),Vector2(26,3),Vector2(29,0)]),tint)
-		g.draw_line(Vector2(25,0),Vector2(32,0),Color("fffbe7"),1)
-	if p.character==0 and fposmod(g.elapsed,8)<1.5:
-		g.draw_arc(Vector2(-7,0),17+sin(g.clock*18)*2,PI*.65,PI*1.35,12,Color(tint,.6),1)
-	elif p.character==1:
-		for j in range(1+g.Abilities.level(p)):
-			g.draw_line(Vector2(10+j*4,-10),Vector2(12+j*4,-10),tint,1)
-	elif p.character==2 and p.get("digest",0)>0:
-		for j in range(6):
-			var a=g.clock*5+j*TAU/6
-			g.draw_line(Vector2.from_angle(a)*20,Vector2.from_angle(a+.2)*13,Color("ffe0a2"),2)
-	g.draw_arc(Vector2.ZERO,8,0,TAU,20,Color(.8,.95,1,.4),1)
-	g.draw_rect(Rect2(-1,-1,2,2),Color.WHITE)
+	if in_flight:
+		var motion: Vector2 = p.get("motion",Vector2.ZERO)
+		var length := 6.0 + floorf(fposmod(g.clock*28.0,3.0))*2.0 + maxf(0.0,motion.rotated(-rotation).x)*6.0
+		var nozzle := Vector2(-size.x*.46,0)
+		g.draw_colored_polygon(PackedVector2Array([nozzle+Vector2(0,-3),nozzle-Vector2(length,0),nozzle+Vector2(0,3)]),Color(tint,.68*modulation.a))
+		g.draw_line(nozzle,nozzle-Vector2(length*.62,0),Color("fff3d5",modulation.a),1)
+	g.draw_texture_rect(hull,Rect2((-size*.5).floor(),size),false,modulation,false)
+	if in_flight:
+		if p.get("cool",0)>.085:
+			g.draw_line(Vector2(26,0),Vector2(33,0),Color("fffbe7"),1)
+		if character==0 and fposmod(g.elapsed,8)<1.5:
+			g.draw_arc(Vector2(-7,0),17+sin(g.clock*18)*2,PI*.65,PI*1.35,12,Color(tint,.6),1)
+		elif character==1:
+			for j in range(1+g.Abilities.level(p)):
+				g.draw_line(Vector2(10+j*4,-10),Vector2(12+j*4,-10),tint,1)
+		elif character==2 and p.get("digest",0)>0:
+			for j in range(6):
+				var a=g.clock*5+j*TAU/6
+				g.draw_line(Vector2.from_angle(a)*20,Vector2.from_angle(a+.2)*13,Color("ffe0a2"),2)
+		# The original collision indicator stays on the simulation's position.
+		g.draw_arc(Vector2.ZERO,8,0,TAU,20,Color(.8,.95,1,.4),1)
+		g.draw_rect(Rect2(-1,-1,2,2),Color.WHITE)
 	g.draw_set_transform(Vector2.ZERO)
-	if scale_factor==1:g.text_at(str(index+1),p.pos+Vector2(-3,-24),g.COLORS[index])
+	if in_flight and scale_factor==1:
+		g.text_at(str(index+1),p.pos+Vector2(-3,-24),g.COLORS[index])
 
 func enemy(g,e):
 	var technique=e.get("technique","")

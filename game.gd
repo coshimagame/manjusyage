@@ -49,6 +49,7 @@ const CONTROL_LINES = [
 ]
 const CONTROL_PILOT_RECTS = [Rect2(24,70,218,202),Rect2(572,70,220,202),Rect2(1110,70,202,202)]
 var control_line := 0
+var control_scroll := 0.0
 var control_pilot := 0
 var control_muu: Texture2D
 var launch_chars=[]
@@ -240,9 +241,12 @@ func _ready():
 			for i in range(enemies.size()):
 				enemies[i].pos.x=438+i*34
 				enemies[i].cool=.34+i*.045
-		if screenshot_mode == "intermission":
+		if screenshot_mode in ["intermission","intermission-late"]:
 			mode="intermission"
+			travel=4800
+			control_scroll=440.0 if screenshot_mode=="intermission-late" else 0.0
 			control_pilot=int(players[0].character)
+		if screenshot_mode == "select": open_select()
 		if screenshot_mode == "status": mode="status"
 		if screenshot_mode == "archive":
 			mode="status"
@@ -608,6 +612,7 @@ func open_control_room():
 	open_briefing(2)
 	control_pilot = int(briefing_chars[0])
 	control_line = 0
+	control_scroll = 0.0
 	var path := "res://art/active/intermission_muu.png"
 	control_muu = ui_texture("intermission_muu", path) if FileAccess.file_exists(path) or ResourceLoader.exists(path) else null
 	mode = "intermission"
@@ -677,6 +682,7 @@ func burst(i):
 
 func _process(dt):
 	clock += dt
+	if mode=="intermission": control_scroll += dt * 44.0
 	position=Vector2(sin(clock*71),cos(clock*83))*minf(2,shake)*visual.intensity if art_v09 and bio_route and mode=="play" else Vector2.ZERO
 	if mode!="pause":visual.update(dt)
 	for sound in sound_cooldowns:sound_cooldowns[sound]=maxf(0,sound_cooldowns[sound]-dt)
@@ -1689,7 +1695,10 @@ func draw_control_room():
 	var on_right: bool = CONTROL_LINES[control_line][0]
 	var signal_col := Color("f3b177")
 	var pilot_col := Color("75bed2")
-	draw_rect(Rect2(0,0,640,360),Color("080e1d"))
+	visual.background(self,control_scroll,true)
+	draw_rect(Rect2(0,0,640,360),Color("080e1d",.43))
+	draw_rect(Rect2(20,9,600,37),Color("080e1d",.79))
+	draw_rect(Rect2(28,327,584,24),Color("080e1d",.77))
 	for y in range(50,241,8):
 		draw_line(Vector2(28,y),Vector2(612,y),Color("21324a", .36),1)
 	text_at("STAGE 01 CLEAR   /   CONTROL LINK 02",Vector2(28,22),signal_col,2)
@@ -1699,7 +1708,7 @@ func draw_control_room():
 		var active := on_right == is_right
 		var col := signal_col if is_right else pilot_col
 		var pos := Vector2(28 if side==0 else 432,61)
-		draw_rect(Rect2(pos,Vector2(180,166)),Color("101b2e"))
+		draw_rect(Rect2(pos,Vector2(180,166)),Color("101b2e",.72))
 		draw_rect(Rect2(pos,Vector2(180,166)),Color(col, 1.0 if active else .32),false,2)
 		draw_rect(Rect2(pos+Vector2(1,1),Vector2(22,3)),col)
 		var port := Rect2(pos+Vector2(31,15),Vector2(118,114))
@@ -1715,12 +1724,12 @@ func draw_control_room():
 	for i in range(19):
 		var h := floorf(4.0 + absf(sin(i * .82 + clock * 4.0)) * (22.0 if i%4==0 else 12.0))
 		draw_rect(Rect2(237+i*9,144-h*.5,3,h),Color(signal_col if on_right else pilot_col,.66))
-	draw_rect(Rect2(28,240,584,82),Color("121d30"))
+	draw_rect(Rect2(28,240,584,82),Color("121d30",.87))
 	draw_rect(Rect2(28,240,584,82),Color("695264"),false,1)
 	japanese("ムゥ" if on_right else PILOT_NAMES[control_pilot],Vector2(47,266),15,signal_col if on_right else pilot_col)
 	japanese(CONTROL_LINES[control_line][1],Vector2(47,296),16,WHITE)
 	text_at("%02d / %02d" % [control_line+1, CONTROL_LINES.size()],Vector2(546,257),DIM)
-	japanese("ENTER / A：次へ    ESC / B：会話を飛ばして第2面へ",Vector2(139,343),12,DIM)
+	japanese("ENTER / A：次へ    ESC / B：会話を飛ばして第2面へ",Vector2(139,343),12,Color("bccbd8"))
 
 func draw_control_silhouette(p: Vector2, ink: Color):
 	# Pixel silhouette, not a finalized character portrait.
