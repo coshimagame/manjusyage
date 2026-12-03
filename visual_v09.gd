@@ -392,7 +392,9 @@ func effects(g):
 		g.text_at("+"+str(100*c.combo),pos+Vector2(-8,-8),Color(1,.94,.72,alpha))
 
 func draw(g):
-	background(g)
+	var ocean: bool = g.has_ocean_route() and g.mode in ["play","pause","clear","over"]
+	if ocean: g.vertical.draw(g)
+	else: background(g)
 	if g.mode=="controls":g.draw_controls();return
 	if g.mode=="menu":g.draw_menu();return
 	if g.mode=="select":g.draw_select_screen();return
@@ -400,7 +402,9 @@ func draw(g):
 	for o in g.bio.organs:
 		g.draw_texture(creatures[3],o.pos-Vector2(27,27))
 		if o.cool<.6:g.draw_arc(o.pos,25,0,TAU,24,Color("ffd0a0"),1)
-	for e in g.enemies:enemy(g,e)
+	for e in g.enemies:
+		if ocean: g.vertical.draw_enemy(g,e)
+		else: enemy(g,e)
 	for b in g.bullets:projectile(g,b)
 	for b in g.shots:projectile(g,b,true)
 	for item in g.pickups:
@@ -437,7 +441,8 @@ func draw(g):
 		if p.burst>0:g.draw_arc(p.pos,(.55-p.burst)*650,0,TAU,48,g.COLORS[p.color],2)
 	effects(g)
 	hud(g)
-	if g.vertical.active and (g.vertical.age<2 or g.vertical.age>g.vertical.duration-2):
+	if ocean: g.vertical.draw_overlay(g)
+	elif g.vertical.active and (g.vertical.age<2 or g.vertical.age>g.vertical.duration-2):
 		g.japanese("進路転換：上へ射撃" if g.vertical.age<2 else "進路転換：右へ射撃",Vector2(217,177),17,Color("f1dfbe"))
 	if g.slice_mode and g.elapsed<4 and g.boss.is_empty() and not g.vertical.active:
 		g.draw_rect(Rect2(18,54,132,24),Color("0a101f",.92))

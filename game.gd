@@ -58,6 +58,7 @@ var status_return_mode="play"
 var archive_page=false
 var archive_cursor=0
 const VerticalPassage=preload("res://vertical_passage.gd")
+const OceanStage = preload("res://ocean_stage.gd")
 var vertical=VerticalPassage.new()
 var mixed_scroll=true
 var pilot_offset=0
@@ -70,6 +71,7 @@ var menu_stage = 1
 
 func stage_def() -> Dictionary: return StageDefs.def_for(current_stage)
 func stage_length() -> float: return float(stage_def()["length"])
+func has_ocean_route() -> bool: return vertical is OceanStage
 var bullet_player_tex: Texture2D
 var bullet_enemy_tex: Texture2D
 var item_hp_tex: Texture2D
@@ -226,6 +228,9 @@ func _ready():
 	elif screenshot_mode != "" and screenshot_mode != "menu":
 		count = 3
 		start_game()
+		if screenshot_mode in ["ocean-surface", "ocean-descent", "ocean-deep", "ocean-kurage"]:
+			start_game(2)
+			vertical.prepare_capture(self, screenshot_mode)
 		if screenshot_mode == "vertical":
 			bio_route=true;travel=3100;vertical.begin(self);vertical.age=3
 		if screenshot_mode == "gate": begin_gate(1)
@@ -443,6 +448,7 @@ func start_game(p_stage:=-1):
 	if current_stage > 1: slice_mode = false
 	menu_stage=current_stage
 	bio.reset()
+	vertical = OceanStage.new() if bio_route and current_stage == 2 else VerticalPassage.new()
 	vertical.reset()
 	vertical.duration=12.0 if slice_mode else 24.0
 	aftermath=0;result_delay=0;visual.blasts.clear()
@@ -456,6 +462,7 @@ func start_game(p_stage:=-1):
 	launch_chars=[]
 	mode = "play"
 	show_help = false
+	if vertical is OceanStage: vertical.begin(self)
 	track("ambient_stage" if new_music else "ruins")
 	tell("第%d境界：%s" % [current_stage, briefing_progress.stage_name(current_stage)] if bio_route else "旧試作：共鳴遺跡",4)
 
@@ -773,6 +780,9 @@ func movement(i):
 
 func update_game(dt):
 	elapsed += dt
+	if vertical is OceanStage:
+		vertical.update(self,dt)
+		return
 	if slice_mode and aftermath>0:
 		aftermath+=dt
 		shots.clear();bullets.clear()
@@ -1065,19 +1075,19 @@ func finish(won):
 	if won:
 		briefing_progress.mark_cleared(current_stage)
 		score+=reserves*1000
-		explode(Vector2(525,180),COLORS[2],90)
+		if not has_ocean_route(): explode(Vector2(525,180),COLORS[2],90)
 	if not auto_test:
 		if not slice_mode:high_scores[count-1]=maxi(high_scores[count-1],score)
 		var cfg=ConfigFile.new()
 		for i in range(3): cfg.set_value("scores",str(i),high_scores[i])
 		cfg.save("user://scores.cfg")
-		var record={"version":"0.2.0","ruleset":"red-echo-slice-v09" if slice_mode else ("red-echo-bio-v1" if bio_route else "ruins-v1"),"players":count,"score":score,"elapsed":elapsed,"cleared":won,"gates":gates_done,"timestamp":Time.get_datetime_string_from_system()}
+		var record={"version":"0.2.0","ruleset":"ocean-prototype-v1" if has_ocean_route() else ("red-echo-slice-v09" if slice_mode else ("red-echo-bio-v1" if bio_route else "ruins-v1")),"players":count,"score":score,"elapsed":elapsed,"cleared":won,"gates":gates_done,"timestamp":Time.get_datetime_string_from_system()}
 		var file=FileAccess.open("user://last_run.json",FileAccess.WRITE)
 		if file: file.store_string(JSON.stringify(record,"  "))
 	else:
 		tests_done=true
-		if won and (gates_done==2 or slice_mode):
-			print("AUTOTEST PASS: ",count," pilots, ","short slice" if slice_mode else "both relay puzzles",", boss defeat, stage clear. Score=",score," elapsed=",elapsed)
+		if won and (gates_done==2 or slice_mode or (vertical is OceanStage and vertical.done)):
+			print("AUTOTEST PASS: ",count," pilots, ","ocean descent" if vertical is OceanStage else ("short slice" if slice_mode else "both relay puzzles"),", boss defeat, stage clear. Score=",score," elapsed=",elapsed)
 			get_tree().quit(0)
 		else:
 			push_error("AUTOTEST FAIL")
@@ -1202,7 +1212,7 @@ func _draw():
 	if mode=="status":
 		draw_status_screen()
 		return
-	if art_v09 and bio_route:
+	if bio_route and (art_v09 or vertical is OceanStage):
 		visual.draw(self)
 		return
 	background()
