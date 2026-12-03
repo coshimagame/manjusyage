@@ -33,28 +33,7 @@ func update(g,dt):
 		spawn=1.4; wave+=1
 		for j in range(3):
 			g.enemies.append({"pos":Vector2(110+fposmod(wave*71+j*143,430),40),"hp":3.0,"cool":1.2,"technique":"fan" if wave%2==0 else "aimed"})
-	for i in range(g.count):
-		var p=g.players[i]
-		p.inv-=dt; p.cool-=dt; p.burst=maxf(0,p.burst-dt); p.charge=minf(100,p.charge+dt*2)
-		g.Abilities.digest(p,dt)
-		if p.down>0:
-			p.down=maxf(.01,p.down-dt)
-			var near=g.players.any(func(other):return other.down==0 and other.pos.distance_to(p.pos)<55)
-			p.rescue=maxf(0,p.rescue+dt*(1 if near else -.5))
-			if p.rescue>=1.5 or (p.down<.1 and g.reserves>0):
-				if p.rescue<1.5: g.reserves-=1
-				p.down=0;p.hp=4;p.inv=2;p.rescue=0
-			continue
-		var input=g.movement(i)
-		if g.auto_test: input=[Vector2.ZERO,true];p.inv=100
-		p.motion=input[0]
-		p.pos+=input[0]*155*dt
-		p.pos=p.pos.clamp(Vector2(65,100),Vector2(575,315))
-		if input[1] and p.cool<=0:
-			p.cool=.13
-			for velocity in g.Abilities.velocities(p,Vector2.UP,g.enemies):
-				g.bullets.append({"pos":p.pos+Vector2(0,-18),"vel":velocity,"color":p.color,"owner":i,"damage":g.Abilities.damage(p,g.elapsed)})
-			if i==0:g.sfx("shot")
+	update_pilots(g,dt)
 	for b in g.bullets:
 		b.pos+=b.vel*dt
 		for e in g.enemies:
@@ -82,6 +61,33 @@ func update(g,dt):
 	g.enemies=g.enemies.filter(func(e):return e.hp>0 and e.pos.y<350)
 	g.shots=g.shots.filter(func(b):return b.pos.y<340 and b.pos.y>30 and b.pos.x>0 and b.pos.x<640)
 	if not g.players.any(func(p):return p.down==0) and g.reserves==0:g.finish(false)
+
+func update_pilots(g,dt):
+	for i in range(g.count):
+		var p=g.players[i]
+		p.inv-=dt; p.cool-=dt; p.burst=maxf(0,p.burst-dt); p.charge=minf(100,p.charge+dt*2)
+		g.Abilities.digest(p,dt)
+		if p.down>0:
+			p.down=maxf(.01,p.down-dt)
+			var near=g.players.any(func(other):return other.down==0 and other.pos.distance_to(p.pos)<55)
+			p.rescue=maxf(0,p.rescue+dt*(1 if near else -.5))
+			if p.rescue>=1.5 or (p.down<.1 and g.reserves>0):
+				if p.rescue<1.5: g.reserves-=1
+				p.down=0;p.hp=4;p.inv=2;p.rescue=0
+			continue
+		var input=g.movement(i)
+		if g.auto_test: input=[autopilot_motion(p),true];p.inv=100
+		p.motion=input[0]
+		p.pos+=input[0]*155*dt
+		p.pos=p.pos.clamp(Vector2(65,100),Vector2(575,315))
+		if input[1] and p.cool<=0:
+			p.cool=.13
+			for velocity in g.Abilities.velocities(p,Vector2.UP,g.enemies):
+				g.bullets.append({"pos":p.pos+Vector2(0,-18),"vel":velocity,"color":p.color,"owner":i,"damage":g.Abilities.damage(p,g.elapsed)})
+			if i==0:g.sfx("shot")
+
+func autopilot_motion(_p) -> Vector2:
+	return Vector2.ZERO
 
 func draw(g):
 	for y in range(33,338):
