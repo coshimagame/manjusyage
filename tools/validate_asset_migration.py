@@ -11,6 +11,10 @@ from pathlib import Path
 ASSET_EXT={".png",".webp",".jpg",".jpeg",".svg",".wav",".ogg",".tscn",".tres"}
 GODOT_RE = re.compile(r"res://([^\s\"')]+[.](?:png|webp|jpg|jpeg|svg|wav|ogg|tscn|tres))", re.I)
 MARKDOWN_RE = re.compile(r"\!?\[[^\]]*\]\((?!https?://|data:|#)([^)\s]+[.](?:png|webp|jpg|jpeg|svg|wav|ogg|tscn|tres|md))\)", re.I)
+# The comms scene tests ResourceLoader/FileAccess and draws the existing
+# procedural portrait when this one optional overlay has not been provided.
+OPTIONAL_SCENE_ASSETS = {("game.gd", "art/active/intermission_muu.png")}
+
 def git(*args):
     return subprocess.check_output(["git",*args],text=True).strip()
 def sha(path):
@@ -45,7 +49,7 @@ def main():
             if not target.is_relative_to(root) or not target.is_file():
                 entry={"source":f.relative_to(root).as_posix(),"reference":"res://"+raw}
                 source=entry["source"]
-                if source=="art_catalog.gd" or source=="tests/test_art_slots.gd":
+                if source in {"art_catalog.gd", "tests/test_art_slots.gd"} or (source, raw) in OPTIONAL_SCENE_ASSETS:
                     optional_slots.append(entry)
                 elif source.startswith("docs/manjushage/archive/"):
                     archived_refs.append(entry)
