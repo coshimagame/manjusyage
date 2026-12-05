@@ -60,6 +60,8 @@ var archive_cursor=0
 const VerticalPassage=preload("res://vertical_passage.gd")
 const OceanStage = preload("res://ocean_stage.gd")
 var vertical=VerticalPassage.new()
+const GardenOpening = preload("res://garden_opening.gd")
+var garden = GardenOpening.new()
 var mixed_scroll=true
 var pilot_offset=0
 var new_music=false
@@ -72,6 +74,7 @@ var menu_stage = 1
 func stage_def() -> Dictionary: return StageDefs.def_for(current_stage)
 func stage_length() -> float: return float(stage_def()["length"])
 func has_ocean_route() -> bool: return vertical is OceanStage
+func has_garden_route() -> bool: return bio_route and current_stage == 3
 var bullet_player_tex: Texture2D
 var bullet_enemy_tex: Texture2D
 var item_hp_tex: Texture2D
@@ -231,6 +234,10 @@ func _ready():
 		if screenshot_mode in ["ocean-surface", "ocean-descent", "ocean-deep", "ocean-kurage"]:
 			start_game(2)
 			vertical.prepare_capture(self, screenshot_mode)
+		if screenshot_mode in ["garden-watergate","garden-warning","garden-petals"]:
+			start_game(3)
+			var until: float = {"garden-watergate":.61,"garden-warning":2.91,"garden-petals":6.0}[screenshot_mode]
+			for _step in range(int(until*60)): update_game(1.0/60.0)
 		if screenshot_mode == "vertical":
 			bio_route=true;travel=3100;vertical.begin(self);vertical.age=3
 		if screenshot_mode == "gate": begin_gate(1)
@@ -448,13 +455,14 @@ func start_game(p_stage:=-1):
 	if current_stage > 1: slice_mode = false
 	menu_stage=current_stage
 	bio.reset()
+	garden.reset()
 	vertical = OceanStage.new() if bio_route and current_stage == 2 else VerticalPassage.new()
 	vertical.reset()
 	vertical.duration=12.0 if slice_mode else 24.0
 	aftermath=0;result_delay=0;visual.blasts.clear()
 	pads = Array(Input.get_connected_joypads())
 	players.clear(); bullets.clear(); shots.clear(); enemies.clear(); pickups.clear(); particles.clear()
-	travel = 0; elapsed = 0; wave_id = 0; wave_count = 0; pace_now = 1.0; wave_timer = 4.0 if slice_mode else 1.5; score = 0
+	travel = 0; elapsed = 0; wave_id = 0; wave_count = 0; pace_now = 1.0; wave_timer = 8.0 if has_garden_route() else (4.0 if slice_mode else 1.5); score = 0
 	reserves = count*3; combo = 1; combo_time = 0; gate = 0; gates_done = 0; boss = {}
 	for i in range(count):
 		players.append({"pos":Vector2(100-i*23,110+i*65),"color":i,"hp":4,"cool":0.0,"inv":2.0,"down":0.0,"rescue":0.0,"charge":100.0,"burst":0.0})
@@ -546,6 +554,10 @@ func _input(event):
 			if key in [KEY_ENTER,KEY_SPACE]: open_control_room()
 			elif key == KEY_R: replay_with_current_pilots()
 			elif key == KEY_ESCAPE: mode="menu"; track("title")
+		elif mode == "clear" and has_ocean_route():
+			if key in [KEY_ENTER,KEY_SPACE]: continue_from_ocean()
+			elif key == KEY_R: replay_with_current_pilots()
+			elif key == KEY_ESCAPE: mode="menu"; track("title")
 		elif mode == "intermission":
 			if key in [KEY_ENTER,KEY_SPACE]: advance_control_room()
 			elif key == KEY_ESCAPE: launch_from_briefing()
@@ -613,6 +625,11 @@ func special_analysis(p):
 func replay_with_current_pilots():
 	launch_chars=players.map(func(p): return int(p.character))
 	start_game()
+
+func continue_from_ocean():
+	if mode!="clear" or not has_ocean_route() or result_delay>0.0 or not briefing_progress.can_launch(3): return
+	open_briefing(3)
+	launch_from_briefing()
 
 func open_control_room():
 	if result_delay > 0.0 or not briefing_progress.can_launch(2): return
@@ -744,6 +761,10 @@ func _process(dt):
 			if start or a: open_control_room()
 			elif x: replay_with_current_pilots()
 			elif b: mode="menu"; track("title")
+		elif mode == "clear" and has_ocean_route():
+			if start or a: continue_from_ocean()
+			elif x: replay_with_current_pilots()
+			elif b: mode="menu"; track("title")
 		elif mode == "intermission":
 			if b: launch_from_briefing()
 			elif start or a: advance_control_room()
@@ -807,6 +828,7 @@ func update_game(dt):
 		pace_now = 1.0 if slice_mode else StageDefs.pace_at(current_stage, travel/stage_length())
 		travel+=dt*(28 if bio_route else 35)*pace_now
 	if bio_route: bio.update(self,dt)
+	if has_garden_route() and elapsed <= GardenOpening.END_AT: garden.update(self)
 	for i in range(count):
 		var p=players[i]
 		Abilities.digest(p,dt)
@@ -1212,7 +1234,7 @@ func _draw():
 	if mode=="status":
 		draw_status_screen()
 		return
-	if bio_route and (art_v09 or vertical is OceanStage):
+	if bio_route and (art_v09 or vertical is OceanStage or has_garden_route()):
 		visual.draw(self)
 		return
 	background()
@@ -1687,7 +1709,9 @@ func draw_result():
 	if result_delay>0:return
 	draw_rect(Rect2(0,0,W,H),Color(0.015,.025,.08,.9))
 	japanese("境界を越えた" if mode=="clear" else "通信が途切れた",Vector2(232 if mode=="clear" else 205,92),24,COLORS[0] if mode=="clear" else COLORS[1])
-	if bio_route and mode=="clear":
+	if has_ocean_route() and mode=="clear":
+		japanese("深海施設の先に、水門が開いた。",Vector2(220,126),13,WHITE)
+	elif bio_route and mode=="clear":
 		japanese("記憶の断片・仮稿：赤い光の向こうに、道が続いていた。",Vector2(96,126),13,WHITE)
 	else: japanese("記憶の門が、もう一度ひらく。" if mode=="clear" else "態勢を整えて、もう一度。",Vector2(210,126),13,DIM)
 	centered("%07d"%score,153,WHITE,4)
@@ -1695,6 +1719,8 @@ func draw_result():
 	centered("LOCAL BEST  %07d"%high_scores[count-1],223,DIM)
 	if mode=="clear" and current_stage==1 and bio_route:
 		japanese("ENTER / A：管制と通信    R / X：もう一度",Vector2(168,270),13,WHITE)
+	elif mode=="clear" and has_ocean_route():
+		japanese("ENTER / A：第3面へ    R / X：もう一度",Vector2(178,270),13,WHITE)
 	else:
 		centered("ENTER / A : FLY AGAIN",269,WHITE)
 	centered(("ESC / B : TITLE" if mode=="clear" and current_stage==1 and bio_route else "ESC : TITLE"),289,DIM)

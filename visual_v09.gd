@@ -6,6 +6,7 @@ const ArtCatalog = preload("res://art_catalog.gd")
 var horizontal_hulls: Array[AtlasTexture] = []
 var vertical_hulls: Array[AtlasTexture] = []
 var stage_concepts: Texture2D
+var garden_panorama: Texture2D
 var red_echo_panorama: Texture2D
 var creatures=[]
 var blasts=[]
@@ -43,6 +44,7 @@ func setup():
 	# the other seven rows remain concept material, not playable stage claims.
 	stage_concepts=slot_or("stage_concept_board","res://art/concept/eight_stage_retro_pixel_concepts_20261106.png")
 	red_echo_panorama = bake_red_echo_panorama()
+	garden_panorama = preload("res://garden_opening.gd").new().bake(stage_concepts)
 	for i in range(4):creatures.append(slot_or("v09_enemy_"+str(i),"res://art/v09/enemy-"+str(i)+".png"))
 
 # Fade the panorama into the star field instead of placing a rectangular
@@ -237,6 +239,13 @@ func projectile(g,b,hostile=false):
 	g.draw_set_transform(b.pos.round(),b.get("vel",Vector2.RIGHT).angle())
 	if hostile:
 		var kind=str(b.get("kind","petal"))
+		if kind=="garden_petal":
+			var petal := PackedVector2Array([Vector2(-6,0),Vector2(0,-3),Vector2(6,0),Vector2(0,3)])
+			g.draw_colored_polygon(petal,Color("ffd0e6"))
+			g.draw_polyline(PackedVector2Array([Vector2(-5,0),Vector2(0,-3),Vector2(6,0)]),Color("fff2e6"),1)
+			g.draw_line(Vector2(-3,0),Vector2(3,0),Color("ac5687"),1)
+			g.draw_set_transform(Vector2.ZERO)
+			return
 		var tex: Texture2D = g.bullet_enemy_tex
 		if kind=="needle": tex=g.bullet_needle_tex
 		elif kind=="eye": tex=g.bullet_eye_tex
@@ -393,8 +402,11 @@ func effects(g):
 
 func draw(g):
 	var ocean: bool = g.has_ocean_route() and g.mode in ["play","pause","clear","over"]
+	var garden: bool = g.has_garden_route() and g.mode in ["play","pause","clear","over"]
 	if ocean: g.vertical.draw(g)
+	elif garden: g.garden.draw(g,garden_panorama)
 	else: background(g)
+	if garden: g.garden.draw_guardian(g)
 	if g.mode=="controls":g.draw_controls();return
 	if g.mode=="menu":g.draw_menu();return
 	if g.mode=="select":g.draw_select_screen();return
@@ -442,7 +454,8 @@ func draw(g):
 	effects(g)
 	hud(g)
 	if ocean: g.vertical.draw_overlay(g)
-	elif g.vertical.active and (g.vertical.age<2 or g.vertical.age>g.vertical.duration-2):
+	if garden: g.garden.draw_overlay(g)
+	if not ocean and g.vertical.active and (g.vertical.age<2 or g.vertical.age>g.vertical.duration-2):
 		g.japanese("進路転換：上へ射撃" if g.vertical.age<2 else "進路転換：右へ射撃",Vector2(217,177),17,Color("f1dfbe"))
 	if g.slice_mode and g.elapsed<4 and g.boss.is_empty() and not g.vertical.active:
 		g.draw_rect(Rect2(18,54,132,24),Color("0a101f",.92))

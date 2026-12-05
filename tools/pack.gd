@@ -34,7 +34,7 @@ func _initialize():
 			output=argument.trim_prefix("--output=")
 	var result=packer.pck_start(output)
 	assert(result==OK)
-	for path in ["project.godot","main.tscn","game.gd","visual_v09.gd","art_catalog.gd","ambient_stage_music.gd","biological_stage.gd","briefing_progress.gd","enemy_analysis.gd","jingle_cues.gd","mafio_archive.gd","pilot_abilities.gd","pilot_journals.gd","stage_defs.gd","vertical_passage.gd","prologue.gd","prologue.tscn"]:
+	for path in ["project.godot","main.tscn","game.gd","visual_v09.gd","art_catalog.gd","ambient_stage_music.gd","biological_stage.gd","briefing_progress.gd","enemy_analysis.gd","jingle_cues.gd","mafio_archive.gd","pilot_abilities.gd","pilot_journals.gd","stage_defs.gd","vertical_passage.gd","ocean_stage.gd","garden_opening.gd","prologue.gd","prologue.tscn"]:
 		assert(packer.add_file("res://"+path,"res://"+path)==OK)
 	for folder in ["res://art","res://audio","res://scripts"]:
 		add_tree(packer,folder)
