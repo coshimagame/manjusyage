@@ -1,11 +1,19 @@
-## 2026-12-02：次の試遊マイルストーン
+# 曼珠沙華 — 次の実装アクション（2026-12-06）
+現状を引き継ぐための入口。過去の計画は下に残すが、判断がぶつかったらこの節と最新の `main` を優先する。
 
-第1面のボス撃破→幕間→第2面が通常操作でつながった。次は第2面独自の背景・敵の動き・ボスの見え方をセットで試遊可能にし、短縮版・通常版の第1面回帰を再確認する。承認済みのムゥ原画との対応が確認できるまで幕間右の影絵は仮素材のまま。古い企画資料や制作原本は削除せず、配布に不要なものだけ分離する。
+## 現在遊べるもの
+- [#354](https://github.com/coshimagame/manjusyage/pull/354)：採用された3機の横・縦を維持。第1面クリア後はムゥの管制会話。半透明の背後に第1面の背景が流れる。[機体の採用・検証台帳](../../art/active/ships/README.md)
+- [#355](https://github.com/coshimagame/manjusyage/pull/355)：第2面「追憶の海」は縦スクロールで、海面から海底遺跡を経て海月王へ。
+- [#356](https://github.com/coshimagame/manjusyage/pull/356)：第2面クリア後に同じ人数・機体で第3面「孤独な庭」へ。クゥの字幕 **D03_001「待って。花壇の中央を飛ばないで」** は[小説台帳の草稿原文](https://github.com/coshimagame/manjusyage/blob/366653c16b58177d88d69a122d98b4d2cae90402/docs/manjushage/STORY_DIALOGUE_SYNC_V01.md)と一致。その後、花守が中央に3回の花弁弾を放つ。上下に回避できる。開幕より後の敵・ボスは従来の試作。
+- 花守は[第3面用の仮ドット絵](../../art/active/stage03/README.md)で、台詞・判定・弾筋は据え置き。24点の第3面ラフの EN301 はツタバチなので花守として使っていない。
 
-# 曼珠沙華 — 次の実装アクション
+## 次の一単位
+1. 第3面後半を磨く。花守とは別の敵の役割、背景の奥行き、最後の主幹候補のどれか一つを試遊単位にする。小説案は仮で、正式設定や完成扱いにしない。
+2. 受け入れ条件：`tests/test_garden_opening.gd`、`tests/test_ocean_stage.gd`、`tests/test_control_room_flow.gd`、`tests/test_adopted_pilot_hulls.gd`。Godot 4.6で `--shot=garden-petals` を使い、花弁弾・背景・クゥの字幕が区別できる実画面を添える。
+3. Webは[書き出し済み](https://github.com/coshimagame/manjusyage/actions/runs/47495834614)だが、検証ブラウザでは WebGL 2 が使えず、画面が起動しなかった。音とタッチは未検証。起動を確認できるまでは公開リンクとして案内しない。Windows書き出しとWindows実機・物理パッド試験も区別する。
 
-最終設定日：2026-10-31（現行リポジトリのソースに合わせて更新）
-状態：**Codex次回セッションの作業キュー**。以下をここに書いたことは実行完了やCodexの自動稼働を意味しない。
+## 過去の計画・検証記録
+以下は参照用。古い「未実装」・「次」は当時の状態。ファイルの削除や公式設定の変更を意味しない。
 
 ## 着手前に読む
 - `AGENTS.md`, `HANDOFF.md`, `docs/CHANGELOG.md`, `docs/DEVELOPMENT.md`, `docs/manjushage/CANON.md`, `CHARACTERS.md`, `CONTINUITY.md`, `SHIP_LINEAGE.md`

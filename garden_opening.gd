@@ -10,6 +10,7 @@ const VOLLEYS := [3.30, 4.06, 4.82]
 const FAN_ANGLES := [-.21,-.105,0.0,.105,.21]
 const BED_Y := 187.0
 const PETAL := "garden_petal"
+const GUARDIAN_ART = preload("res://art/active/stage03/hanamori.png")
 const TEAL := Color("a6e8ce")
 const GOLD := Color("ffda9e")
 var fired := 0
@@ -54,6 +55,29 @@ func draw_gear(g, p: Vector2, radius: float, angle: float, tint: Color):
 		var dir := Vector2.from_angle(angle+i*TAU/10)
 		g.draw_line(p+dir*radius,p+dir*(radius+4),tint,3)
 
+func draw_bed(g, p: Vector2, idx: int, t: float):
+	# Iron channel, flower silhouettes and their metal nameplates. The palette
+	# is cooler and darker than the live petal bullets.
+	var edge := PackedVector2Array([p+Vector2(-12,9),p+Vector2(3,0),p+Vector2(80,0),p+Vector2(68,9)])
+	g.draw_colored_polygon(edge,Color("142e35",.88))
+	g.draw_rect(Rect2(p+Vector2(-11,9),Vector2(80,6)),Color("101f2b",.95))
+	g.draw_polyline(edge,Color("4d6b6b",.78),1)
+	g.draw_line(p+Vector2(-7,12),p+Vector2(64,12),Color("345655",.8),1)
+	for j in range(4):
+		var base := p+Vector2(5+j*17,3)
+		var h := 7+(j*7+idx*5)%7
+		var bloom := base-Vector2(roundf(2+sin(t*1.5+idx+j)*2),h)
+		g.draw_line(base,bloom,Color("619180",.92),1)
+		g.draw_rect(Rect2(base+Vector2(-4,-4),Vector2(5,2)),Color("4d776b"))
+		g.draw_rect(Rect2(base+Vector2(1,-7),Vector2(4,2)),Color("6d927c"))
+		var petal := Color("ad71a2") if (idx+j)%3==0 else Color("875c89")
+		g.draw_rect(Rect2(bloom+Vector2(-3,-1),Vector2(7,2)),petal)
+		g.draw_rect(Rect2(bloom+Vector2(-1,-3),Vector2(3,6)),petal)
+		g.draw_rect(Rect2(bloom,Vector2(1,1)),Color("cea393"))
+		if j%2==0:
+			g.draw_rect(Rect2(base+Vector2(5,-3),Vector2(4,4)),Color("83928c",.7))
+			g.draw_rect(Rect2(base+Vector2(6,-2),Vector2(2,1)),Color("344b51",.9))
+
 func draw(g, panorama: Texture2D):
 	var t: float = g.elapsed
 	var x_scroll: float = g.travel
@@ -76,14 +100,7 @@ func draw(g, panorama: Texture2D):
 	for i in range(9):
 		var x := roundf(fposmod(i*99-x_scroll*.67,891))-110
 		var y := float([147,236,279][i%3])
-		g.draw_colored_polygon(PackedVector2Array([Vector2(x-13,y+8),Vector2(x+4,y),Vector2(x+73,y),Vector2(x+60,y+10)]),Color("213745",.78))
-		g.draw_line(Vector2(x-9,y+8),Vector2(x+59,y+8),Color("527274",.6),1)
-		for j in range(3):
-			var stem := Vector2(x+12+j*19,y)
-			var flower := stem-Vector2(2+sin(t*.7+i+j)*2,5+(j+i)%5)
-			g.draw_line(stem,flower,Color("6f977e",.83),1)
-			g.draw_rect(Rect2(flower-Vector2(2,1),Vector2(5,2)),Color("cf94bd",.60))
-			g.draw_rect(Rect2(stem+Vector2(4,-3),Vector2(5,3)),Color("97b0a4",.65))
+		draw_bed(g,Vector2(x,y),i,t)
 	# Existing collision contours are retained later and visibly marked.
 	if g.travel>=500 and not g.vertical.active:
 		for x in range(0,640,5):
@@ -112,19 +129,10 @@ func draw_guardian(g):
 	if t<.82 or t>END_AT: return
 	var p := guardian(t).round()
 	var alpha := 1.0-smoothstep(6.4,END_AT,t)
-	var open := smoothstep(1.4,3.0,t)
-	for i in range(5):
-		var a := PI+(i-2)*.28
-		var tip := p+Vector2.from_angle(a)*(18+open*17)
-		var joint := p+Vector2.from_angle(a-.15)*15
-		g.draw_line(p,joint,Color("73aaab",alpha),3)
-		g.draw_line(joint,tip,Color("abbeac",alpha),2)
-		g.draw_rect(Rect2(tip-Vector2(3,2),Vector2(6,4)),Color("e5a0bf",alpha))
-	draw_gear(g,p,16,t*.2,Color("559793",alpha))
-	g.draw_circle(p,10,Color("132e37",alpha))
-	g.draw_rect(Rect2(p-Vector2(3,8),Vector2(8,4)),Color("c7b27e",alpha))
-	g.draw_rect(Rect2(p-Vector2(7,4),Vector2(15,8)),Color("e5cb96",alpha))
-	g.draw_line(p+Vector2(-8,1),p+Vector2(-14,-3),Color("e5cb96",alpha),2)
+	var frame := 0
+	if fired<VOLLEYS.size() and VOLLEYS[fired]-t<.72 and VOLLEYS[fired]>t: frame = 1
+	g.draw_texture_rect_region(GUARDIAN_ART,Rect2(p+Vector2(-39,-20),Vector2(56,40)),
+		Rect2(frame*56,0,56,40),Color(1,1,1,alpha),false)
 	if t>=WARN_AT and fired<VOLLEYS.size():
 		var charge := smoothstep(VOLLEYS[fired]-.72,VOLLEYS[fired],t)
 		if charge>0:
