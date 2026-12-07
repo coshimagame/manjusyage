@@ -3,6 +3,8 @@ extends RefCounted
 # Candidate art, not canon. Native-size detail is redrawn over registered sprites.
 var cosmos: Texture2D
 const ArtCatalog = preload("res://art_catalog.gd")
+const PilotBank = preload("res://pilot_bank.gd")
+var bank_frames: Array[Dictionary] = []
 var horizontal_hulls: Array[AtlasTexture] = []
 var vertical_hulls: Array[AtlasTexture] = []
 var stage_concepts: Texture2D
@@ -36,9 +38,12 @@ func setup():
 	cosmos=slot_or("v09_cosmos","res://art/v09/cosmos.png")
 	horizontal_hulls.clear()
 	vertical_hulls.clear()
+	bank_frames.clear()
 	for pilot in range(3):
 		horizontal_hulls.append(ArtCatalog.pilot_hull(pilot,false))
 		vertical_hulls.append(ArtCatalog.pilot_hull(pilot,true))
+	for hull in horizontal_hulls + vertical_hulls:
+		bank_frames.append(PilotBank.bake(hull))
 	# STG-CONCEPT-001 is a user-supplied eight-stage concept board. Only its
 	# Stage 1 environment strip is used here as a dim, non-colliding backdrop;
 	# the other seven rows remain concept material, not playable stage claims.
@@ -163,11 +168,16 @@ func hull_for(character: int, rotation: float) -> AtlasTexture:
 	var hulls := vertical_hulls if not is_zero_approx(rotation) else horizontal_hulls
 	return hulls[clampi(character,0,2)]
 
+func bank_frame_for(character: int, rotation: float, value: float) -> Texture2D:
+	var bank := PilotBank.pose(value)
+	if bank==0 or bank_frames.size()!=6: return null
+	var view := 0 if is_zero_approx(rotation) else 3
+	return bank_frames[view+clampi(character,0,2)].get(bank,null) as Texture2D
+
 func ship(g,p,index,rotation=0.0,scale_factor=1.0):
 	var character := int(p.get("character",index))
 	var hull := hull_for(character,rotation)
-	var native := hull.get_size()
-	var size := (native * minf(56.0/native.x,29.0/native.y)).round()
+	var size := PilotBank.hull_size(hull)
 	var tint: Color = g.COLORS[p.color]
 	var in_flight: bool = g.mode in ["play","pause","clear","over"]
 	var flashing: bool = p.get("inv",0)>0 and int(g.clock*12)%2==0
@@ -179,7 +189,12 @@ func ship(g,p,index,rotation=0.0,scale_factor=1.0):
 		var nozzle := Vector2(-size.x*.46,0)
 		g.draw_colored_polygon(PackedVector2Array([nozzle+Vector2(0,-3),nozzle-Vector2(length,0),nozzle+Vector2(0,3)]),Color(tint,.68*modulation.a))
 		g.draw_line(nozzle,nozzle-Vector2(length*.62,0),Color("fff3d5",modulation.a),1)
-	g.draw_texture_rect(hull,Rect2((-size*.5).floor(),size),false,modulation,false)
+	var frame := bank_frame_for(character,rotation,float(p.get("bank",0.0))) if in_flight else null
+	var origin := (-size*.5).floor()
+	if frame:
+		g.draw_texture(frame,origin-Vector2(PilotBank.PAD),modulation)
+	else:
+		g.draw_texture_rect(hull,Rect2(origin,size),false,modulation,false)
 	if in_flight:
 		if p.get("cool",0)>.085:
 			g.draw_line(Vector2(26,0),Vector2(33,0),Color("fffbe7"),1)
