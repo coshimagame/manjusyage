@@ -328,3 +328,9 @@ Official title: **曼珠沙華（MANJUSHAGE）**. Characters: **コルミィ / �
 ## 2026-12-07 — 採用機体のバンク
 - 横スクロールで上・下、縦スクロールで左・右に操縦すると、今の採用原画から生成したバンク絵に短い段階を挟んで切り替わる。入力を離すと元絵に戻る。横・縦の3機を別々に対応し、既存の原画・当たり判定・攻撃方向・移動速度は変更なし。選択画面や幕間も元の絵を維持。
 - `pilot_bank.gd` はスタート時に画像を生成。回帰は `tests/test_pilot_bank.gd`、撮影は `--shot=bank-up` / `bank-level` / `bank-down`。コントローラーとキーボードの移動は同じ処理を通るが、物理パッド検収は別途。
+
+
+## 2026-12-07 — 機体のひねりを試遊向けに調整
+- 採用済みの横・縦原画を使い、操作方向へ片翼が手前に回り込み、反対の翼が細くなる。両翼の付け根を共通にし、胴体の側面が見える段階を追加。中立では原画を直接描画し、当たり判定・弾・加速・面進行は不変。
+- 基準 main: `1f4b08f`。参照: `AGENTS.md`、`docs/manjushage/{INDEX,CODEX_HANDOFF,NEXT_ACTION,CODEX_VISUAL_ALIGNMENT_PROMPT,CONTROL_ROOM_DIALOGUE_DIRECTION}.md`、`art/active/ships/README.md`。
+- Godot 4.6で短押し・ホールド・反転・解除、3機別の入力、全6原画、管制会話と縦面進行を検証。Windows実機・物理パッドは未検証。

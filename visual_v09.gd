@@ -42,8 +42,9 @@ func setup():
 	for pilot in range(3):
 		horizontal_hulls.append(ArtCatalog.pilot_hull(pilot,false))
 		vertical_hulls.append(ArtCatalog.pilot_hull(pilot,true))
-	for hull in horizontal_hulls + vertical_hulls:
-		bank_frames.append(PilotBank.bake(hull))
+	for overhead in [false,true]:
+		for pilot in range(3):
+			bank_frames.append(PilotBank.bake(horizontal_hulls[pilot],vertical_hulls[pilot],overhead))
 	# STG-CONCEPT-001 is a user-supplied eight-stage concept board. Only its
 	# Stage 1 environment strip is used here as a dim, non-colliding backdrop;
 	# the other seven rows remain concept material, not playable stage claims.
