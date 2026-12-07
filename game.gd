@@ -58,6 +58,7 @@ var status_return_mode="play"
 var archive_page=false
 var archive_cursor=0
 const VerticalPassage=preload("res://vertical_passage.gd")
+const PilotBank = preload("res://pilot_bank.gd")
 const OceanStage = preload("res://ocean_stage.gd")
 var vertical=VerticalPassage.new()
 const GardenOpening = preload("res://garden_opening.gd")
@@ -238,6 +239,9 @@ func _ready():
 			start_game(3)
 			var until: float = {"garden-watergate":.61,"garden-warning":2.91,"garden-petals":6.0}[screenshot_mode]
 			for _step in range(int(until*60)): update_game(1.0/60.0)
+		if screenshot_mode in ["bank-up","bank-level","bank-down"]:
+			for i in range(count):
+				players[i].pos=Vector2(151+i*169,174)
 		if screenshot_mode == "vertical":
 			bio_route=true;travel=3100;vertical.begin(self);vertical.age=3
 		if screenshot_mode == "gate": begin_gate(1)
@@ -788,7 +792,15 @@ func _process(dt):
 		push_error("AUTOTEST TIMEOUT")
 		get_tree().quit(1)
 
+func set_pilot_motion(p: Dictionary, input_motion: Vector2, vertical_view: bool, dt: float):
+	p.motion = input_motion
+	p.bank = PilotBank.next_value(float(p.get("bank",0.0)),input_motion,vertical_view,dt)
+
 func movement(i):
+	# Capture the production pose path without depending on a held desktop key.
+	if screenshot_mode in ["bank-up","bank-level","bank-down"]:
+		var direction := -1.0 if screenshot_mode=="bank-up" else (1.0 if screenshot_mode=="bank-down" else 0.0)
+		return [Vector2(0,direction),false]
 	var keysets = [[KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN,KEY_Z],[KEY_A,KEY_D,KEY_W,KEY_S,KEY_R],[KEY_J,KEY_L,KEY_I,KEY_K,KEY_U]]
 	var k=keysets[i]
 	var v=Vector2(float(Input.is_physical_key_pressed(k[1]))-float(Input.is_physical_key_pressed(k[0])),float(Input.is_physical_key_pressed(k[3]))-float(Input.is_physical_key_pressed(k[2])))
@@ -867,7 +879,7 @@ func update_game(dt):
 							target=Vector2(350,bio.part_pos(self,part).y)
 							break
 			input[0]=(target-p.pos).limit_length()
-		p.motion=input[0]
+		set_pilot_motion(p,input[0],false,dt)
 		p.pos+=input[0]*155*dt
 		p.pos.x=clampf(p.pos.x,18,440 if gate>0 else 605)
 		p.pos.y=clampf(p.pos.y,48,320)
@@ -1076,7 +1088,7 @@ func hurt(p):
 	p.hp-=1; p.inv=1.7; shake=3; combo=1
 	sfx("hit"); explode(p.pos,COLORS[p.color],10)
 	if p.hp<=0:
-		p.down=6; p.rescue=0
+		p.down=6; p.rescue=0; p.bank=0.0; p.motion=Vector2.ZERO
 		tell("SHIP DOWN / APPROACH THE POD TO RESCUE",3)
 		if not auto_test:
 			for id in pads:

@@ -17,6 +17,7 @@ func begin(g):
 		g.players[i].pos=Vector2(230+i*90,270)
 		g.players[i].inv=2
 		g.players[i].cool=0
+		g.players[i].bank=0.0; g.players[i].motion=Vector2.ZERO
 
 func update(g,dt):
 	age+=dt
@@ -27,6 +28,7 @@ func update(g,dt):
 			active=false; done=true; g.travel=3700; g.wave_timer=2
 			for i in range(g.count):
 				g.players[i].pos=Vector2(100,100+i*70); g.players[i].inv=2
+				g.players[i].bank=0.0; g.players[i].motion=Vector2.ZERO
 		return
 	spawn-=dt
 	if spawn<=0:
@@ -77,7 +79,7 @@ func update_pilots(g,dt):
 			continue
 		var input=g.movement(i)
 		if g.auto_test: input=[autopilot_motion(p),true];p.inv=100
-		p.motion=input[0]
+		g.set_pilot_motion(p,input[0],true,dt)
 		p.pos+=input[0]*155*dt
 		p.pos=p.pos.clamp(Vector2(65,100),Vector2(575,315))
 		if input[1] and p.cool<=0:
