@@ -8,6 +8,14 @@ func key(game, code: Key):
 	ev.pressed = true
 	game._input(ev)
 
+func held(code: Key, on: bool):
+	var event := InputEventKey.new()
+	event.keycode=code
+	event.physical_keycode=code
+	event.pressed=on
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
 func tick(game, seconds: float):
 	for _i in range(ceili(seconds*60)): game.update_game(1.0/60.0)
 
@@ -17,6 +25,7 @@ func run():
 	await process_frame
 	game.set_process(false)
 	assert(Garden.LINE_ID=="D03_001" and Garden.LINE=="待って。花壇の中央を飛ばないで")
+	assert(Garden.RECORDING_ID=="D03_007" and Garden.RECORDING=="急ぐときほど、帰る道を残せ")
 	assert(game.visual.garden_panorama!=null)
 	game.briefing_progress.save_path="user://test_garden_opening.cfg"
 	for count in [1,2,3]:
@@ -50,9 +59,32 @@ func run():
 		assert(game.players.slice(1).all(func(p): return p.hp==4))
 		assert(not game.enemies.is_empty(),"Existing Stage 3 play must resume after the opening")
 		game.replay_with_current_pilots()
-		assert(game.current_stage==3 and game.garden.fired==0)
+		assert(game.current_stage==3 and game.garden.fired==0 and not game.garden.stand_visible(game.elapsed))
+		for p in game.players: p.pos=Vector2(355,247)
+		tick(game,6.18)
+		assert(game.garden.recording(game.elapsed) and not game.garden.speaking(game.elapsed))
+		assert(game.garden.lit_seats(game.elapsed)==0)
+		assert(game.enemies.is_empty())
+		held(KEY_UP,true)
+		held(KEY_Z,true)
+		tick(game,.17)
+		held(KEY_UP,false)
+		held(KEY_Z,false)
+		assert(game.players[0].pos.y<233 and not game.bullets.is_empty(),"Controls and weapons remain live through the stand")
+		assert(game.players.all(func(p): return p.hp==4),"The stand does not injure pilots")
+		tick(game,.20)
+		assert(game.garden.lit_seats(game.elapsed)==1)
+		tick(game,.32)
+		assert(game.garden.lit_seats(game.elapsed)==2)
+		tick(game,.33)
+		assert(game.garden.lit_seats(game.elapsed)==3)
+		assert(game.garden.stand_lift(game.elapsed)>=.99)
+		tick(game,1.0)
+		assert(not game.garden.recording(game.elapsed) and not game.enemies.is_empty(),"The recording ends and the existing wave begins")
+		tick(game,2.3)
+		assert(not game.garden.stand_visible(game.elapsed))
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_garden_opening.cfg"))
-	print("GARDEN PASS: ocean retry, pilot carryover at clear, exact line first, three real fans with side lanes, garden retry, 1–3 players")
+	print("GARDEN PASS: ocean retry, pilot carryover at clear, exact line first, three real fans with side lanes, garden retry, verbatim recording, rising deck and three seat lights, movement/fire, first regular wave, 1–3 players")
 	quit(0)

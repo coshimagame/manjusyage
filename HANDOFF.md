@@ -334,3 +334,7 @@ Official title: **曼珠沙華（MANJUSHAGE）**. Characters: **コルミィ / �
 - 採用済みの横・縦原画を使い、操作方向へ片翼が手前に回り込み、反対の翼が細くなる。両翼の付け根を共通にし、胴体の側面が見える段階を追加。中立では原画を直接描画し、当たり判定・弾・加速・面進行は不変。
 - 基準 main: `1f4b08f`。参照: `AGENTS.md`、`docs/manjushage/{INDEX,CODEX_HANDOFF,NEXT_ACTION,CODEX_VISUAL_ALIGNMENT_PROMPT,CONTROL_ROOM_DIALOGUE_DIRECTION}.md`、`art/active/ships/README.md`。
 - Godot 4.6で短押し・ホールド・反転・解除、3機別の入力、全6原画、管制会話と縦面進行を検証。Windows実機・物理パッドは未検証。
+
+## 2026-12-08 — 第3面の整備台
+- 基準 main: `4dcb046`。参照: `AGENTS.md`、`docs/manjushage/{INDEX,CODEX_HANDOFF,NEXT_ACTION,CODEX_VISUAL_ALIGNMENT_PROMPT,BACKGROUND_GIMMICKS_64_CONCEPTS}.md`、N-003と台詞台帳（`366653c`）。
+- 花守の攻撃後に背景として整備台が上がり、小説の記録 D03_007 を表示。座席の灯りが順に入り、通常ウェーブ前に字幕を閉じる。採用機体のひねり、花弁弾・当たり判定・射撃・進行を維持。Godot 4.6で1〜3人の移動・射撃・無傷通過・ウェーブ再開と実画面を検証。Windows実機・物理パッドは未検証。
