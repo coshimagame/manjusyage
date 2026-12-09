@@ -215,9 +215,12 @@ func ship(g,p,index,rotation=0.0,scale_factor=1.0):
 	if in_flight and scale_factor==1:
 		g.text_at(str(index+1),p.pos+Vector2(-3,-24),g.COLORS[index])
 
+func enemy_texture(technique: String) -> Texture2D:
+	return creatures[1 if technique in ["fan","orbit"] else 0] if creatures.size()>=2 else null
+
 func enemy(g,e):
 	var technique=e.get("technique","")
-	var tex=creatures[1 if technique=="fan" or technique=="orbit" else 0]
+	var tex=enemy_texture(technique)
 	var opening=clampf((.65-e.cool)/.65,0,1)
 	# A short, exact firing lane tells the player where this organism's next
 	# pattern will travel. It uses the same target and angle rules as game.gd,
@@ -517,7 +520,8 @@ func hud(g):
 	g.draw_rect(Rect2(0,337,640,23),Color("070d1d"))
 	g.draw_rect(Rect2(8,340,624,16),Color("0e1930"))
 	g.draw_rect(Rect2(8,340,624,16),Color("594d62"),false,1)
-	g.japanese("RED ECHO // 第1境界・生体宙域",Vector2(16,352),10,Color("e1c6bd"))
+	var stage_label: String = "RED ECHO // 第1境界・生体宙域" if g.current_stage==1 else "%02d   %s" % [g.current_stage,g.briefing_progress.stage_name(g.current_stage)]
+	g.japanese(stage_label,Vector2(16,352),10,Color("e1c6bd"))
 	g.draw_rect(Rect2(286,346,150,3),Color("34364c"))
 	g.draw_rect(Rect2(286,346,minf(150,g.travel/4800.0*150),3),Color("d57b73"))
 	g.japanese("X 色  /  B 固有技  /  START 停止",Vector2(454,352),9,Color("aaa2b5"))
