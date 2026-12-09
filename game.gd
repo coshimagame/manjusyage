@@ -40,6 +40,7 @@ const BriefingProgress=preload("res://briefing_progress.gd")
 var briefing_progress=BriefingProgress.new()
 const AmbientStageMusic=preload("res://ambient_stage_music.gd")
 var briefing_stage=1
+var briefing_back="clear"
 var briefing_slot=0
 var briefing_chars=[0,1,2]
 const CONTROL_LINES = [
@@ -562,6 +563,22 @@ func _input(event):
 			if key in [KEY_ENTER,KEY_SPACE]: continue_from_ocean()
 			elif key == KEY_R: replay_with_current_pilots()
 			elif key == KEY_ESCAPE: mode="menu"; track("title")
+		elif mode == "clear" and has_garden_route():
+			if key in [KEY_ENTER,KEY_SPACE]: continue_from_garden()
+			elif key == KEY_R: replay_with_current_pilots()
+			elif key == KEY_ESCAPE: mode="menu"; track("title")
+		elif mode == "briefing":
+			if key in [KEY_LEFT,KEY_A]: cycle_character(-1)
+			elif key in [KEY_RIGHT,KEY_D]: cycle_character(1)
+			elif key in [KEY_UP,KEY_W]: briefing_slot=maxi(0,briefing_slot-1)
+			elif key in [KEY_DOWN,KEY_S]: briefing_slot=mini(count-1,briefing_slot+1)
+			elif key == KEY_E: open_briefing_archive()
+			elif key in [KEY_ENTER,KEY_SPACE]: launch_from_briefing()
+			elif key == KEY_ESCAPE: mode=briefing_back
+		elif mode == "briefing_archive":
+			if key in [KEY_ESCAPE,KEY_E]: mode="briefing"
+			elif key in [KEY_UP,KEY_W]: page_archive(-1)
+			elif key in [KEY_DOWN,KEY_S]: page_archive(1)
 		elif mode == "intermission":
 			if key in [KEY_ENTER,KEY_SPACE]: advance_control_room()
 			elif key == KEY_ESCAPE: launch_from_briefing()
@@ -635,6 +652,23 @@ func continue_from_ocean():
 	open_briefing(3)
 	launch_from_briefing()
 
+func continue_from_garden():
+	if mode!="clear" or not has_garden_route() or result_delay>0.0 or not briefing_progress.can_launch(4): return
+	briefing_back="clear"
+	open_briefing(4)
+
+func open_briefing_archive():
+	if mode!="briefing" or briefing_stage!=4 or not briefing_progress.feature_available("mafio"): return
+	archive_cursor=0
+	for i in range(MafioArchive.ENTRIES.size()):
+		if mafio_archive.unlocked(str(MafioArchive.ENTRIES[i]["id"])):
+			archive_cursor=i
+			break
+	mode="briefing_archive"
+
+func page_archive(direction: int):
+	archive_cursor=clampi(archive_cursor+direction,0,MafioArchive.ENTRIES.size()-1)
+
 func open_control_room():
 	if result_delay > 0.0 or not briefing_progress.can_launch(2): return
 	open_briefing(2)
@@ -656,7 +690,9 @@ func open_briefing(stage):
 	briefing_chars=[]
 	if players.size()>0:
 		for p in players: briefing_chars.append(int(p.character))
-	while briefing_chars.size()<3: briefing_chars.append((briefing_chars.size()+pilot_offset)%3)
+	for i in range(3):
+		var candidate: int = (i+pilot_offset)%3
+		if not briefing_chars.has(candidate): briefing_chars.append(candidate)
 	briefing_slot=0
 	mode="briefing"
 
@@ -681,6 +717,11 @@ func open_select():
 	mode="select"
 
 func launch_from_select():
+	if bio_route and menu_stage==4 and briefing_progress.can_launch(4):
+		briefing_stage=4
+		briefing_back="select"
+		mode="briefing"
+		return
 	launch_chars=briefing_chars.slice(0,count)
 	start_game(menu_stage)
 
@@ -769,6 +810,22 @@ func _process(dt):
 			if start or a: continue_from_ocean()
 			elif x: replay_with_current_pilots()
 			elif b: mode="menu"; track("title")
+		elif mode == "clear" and has_garden_route():
+			if start or a: continue_from_garden()
+			elif x: replay_with_current_pilots()
+			elif b: mode="menu"; track("title")
+		elif mode == "briefing":
+			if b: mode=briefing_back
+			elif x: open_briefing_archive()
+			elif start or a: launch_from_briefing()
+			elif left: cycle_character(-1)
+			elif right: cycle_character(1)
+			elif up: briefing_slot=maxi(0,briefing_slot-1)
+			elif down: briefing_slot=mini(count-1,briefing_slot+1)
+		elif mode == "briefing_archive":
+			if b or x: mode="briefing"
+			elif up: page_archive(-1)
+			elif down or a: page_archive(1)
 		elif mode == "intermission":
 			if b: launch_from_briefing()
 			elif start or a: advance_control_room()
@@ -1240,6 +1297,15 @@ func background():
 		draw_rect(Rect2(x+30,top+12,3,23),Color("58b4bb"))
 
 func _draw():
+	if mode=="briefing":
+		draw_stage_briefing()
+		return
+	if mode=="briefing_archive":
+		draw_rect(Rect2(0,0,W,H),Color("171728"))
+		draw_rect(Rect2(0,0,W,4),Color("ffce79"))
+		japanese("第4面ブリーフィング / 記録端末",Vector2(24,32),15,Color("f7d795"))
+		draw_mafio_archive(true)
+		return
 	if mode=="intermission":
 		draw_control_room()
 		return
@@ -1511,9 +1577,37 @@ func draw_mafio_status(p,accent):
 	text_at("E / X : ENEMY ARCHIVE",Vector2(38,284),Color("dfbdf7"))
 	japanese("消化が終わると、食べた敵の技を自分の弾として再現する。",Vector2(38,324),13,WHITE)
 
-func draw_mafio_archive():
-	japanese("マフィオの捕食図鑑",Vector2(23,78),20,Color("fff0d4"))
-	text_at("E / X : STATUS",Vector2(476,67),Color("e0b8fc"))
+func draw_stage_briefing():
+	var accent := Color("ffd68d")
+	draw_rect(Rect2(0,0,W,H),Color("111a29"))
+	if visual.garden_panorama:
+		draw_texture_rect(visual.garden_panorama,Rect2(0,55,W,218),false,Color(.55,.68,.74,.30))
+	draw_rect(Rect2(0,0,W,4),accent)
+	japanese("第%d面　出撃前ブリーフィング" % briefing_stage,Vector2(26,35),21,WHITE)
+	japanese(briefing_progress.stage_name(briefing_stage),Vector2(28,60),14,Color("a0c7cc"))
+	for i in range(count):
+		var x := 28+i*199
+		var id: int = briefing_chars[i]
+		var edge: Color = [Color("ff8295"),Color("82d5f2"),accent][id]
+		draw_rect(Rect2(x,87,185,101),Color("101a2a",.90))
+		draw_rect(Rect2(x,87,185,101),edge,false,2 if i==briefing_slot else 1)
+		text_at("P"+str(i+1),Vector2(x+13,101),edge)
+		japanese(PILOT_NAMES[id],Vector2(x+46,115),16,WHITE)
+		visual.ship(self,{"pos":Vector2(x+92,152),"character":id,"color":i},i)
+	var caught: int = mafio_archive.total_unlocked()
+	draw_rect(Rect2(28,213,584,79),Color("252039",.97))
+	draw_rect(Rect2(28,213,584,79),Color("765d75"),false,1)
+	draw_rect(Rect2(28,213,3,79),accent)
+	japanese("ごちそうさま図鑑",Vector2(44,240),19,accent)
+	japanese("E / X：図鑑を読む",Vector2(464,239),12,accent)
+	var note := "マフィオが食べた敵の記録と食感メモ　%d種" % caught if caught>0 else "まだ捕食記録なし。マフィオで弱った敵を食べると記録が増える。"
+	japanese(note,Vector2(44,271),13,WHITE)
+	japanese("左右 / ↑↓：操縦士を変更・選択",Vector2(28,317),11,Color("b6cdda"))
+	japanese("ENTER / A：出撃　　ESC / B：戻る",Vector2(28,343),14,WHITE)
+
+func draw_mafio_archive(from_briefing: bool = false):
+	japanese("ごちそうさま図鑑" if from_briefing else "マフィオの捕食図鑑",Vector2(23,78),20,Color("fff0d4"))
+	japanese("E / X：ブリーフィングへ" if from_briefing else "E / X：ステータスへ",Vector2(444,76),11,Color("e0b8fc"))
 	var index=clampi(archive_cursor,0,MafioArchive.ENTRIES.size()-1)
 	archive_cursor=index
 	var first=clampi(index-3,0,maxi(0,MafioArchive.ENTRIES.size()-8))
@@ -1535,9 +1629,19 @@ func draw_mafio_archive():
 		japanese(str(chosen["name"]),Vector2(348,116),20,Color("ffe4bd"))
 		draw_circle(Vector2(473,173),35,Color("544066"))
 		draw_arc(Vector2(473,173),30,0,TAU,24,Color("edc785"),2)
-		draw_colored_polygon(PackedVector2Array([Vector2(473,148),Vector2(490,179),Vector2(457,179)]),Color("9fbcf5"))
-		japanese("敵の攻撃："+str(chosen["attack"]),Vector2(343,242),13,WHITE)
-		japanese("習得技："+str(chosen["ability"]),Vector2(343,268),13,Color("d8b4fc"))
+		var portrait := visual.enemy_texture(str(chosen["technique"])) as Texture2D if str(chosen["id"]).begins_with("P-") else null
+		if portrait:
+			var art_size := Vector2(portrait.get_size()) * (62.0/maxf(portrait.get_width(),portrait.get_height()))
+			draw_texture_rect(portrait,Rect2(Vector2(473,168)-art_size*.5,art_size),false)
+		else:
+			draw_colored_polygon(PackedVector2Array([Vector2(473,148),Vector2(490,179),Vector2(457,179)]),Color("9fbcf5"))
+		japanese("敵の攻撃："+str(chosen["attack"]),Vector2(343,218),12,WHITE)
+		japanese("習得技："+str(chosen["ability"]),Vector2(343,239),12,Color("d8b4fc"))
+		var taste: String = mafio_archive.texture_note(str(chosen["id"]))
+		if not taste.is_empty():
+			draw_rect(Rect2(337,248,273,44),Color("353049"))
+			japanese("マフィオの食感レポート",Vector2(346,263),10,Color("ffd68d"))
+			japanese("「"+taste+"」",Vector2(346,283),12,Color("fff0d4"))
 	else:
 		text_at("UNKNOWN",Vector2(372,135),Color("72809d"),2)
 		draw_circle(Vector2(473,184),43,Color("30344a"))
@@ -1723,6 +1827,8 @@ func draw_result():
 	japanese("境界を越えた" if mode=="clear" else "通信が途切れた",Vector2(232 if mode=="clear" else 205,92),24,COLORS[0] if mode=="clear" else COLORS[1])
 	if has_ocean_route() and mode=="clear":
 		japanese("深海施設の先に、水門が開いた。",Vector2(220,126),13,WHITE)
+	elif has_garden_route() and mode=="clear":
+		japanese("孤独な庭を抜けた。",Vector2(263,126),13,WHITE)
 	elif bio_route and mode=="clear":
 		japanese("記憶の断片・仮稿：赤い光の向こうに、道が続いていた。",Vector2(96,126),13,WHITE)
 	else: japanese("記憶の門が、もう一度ひらく。" if mode=="clear" else "態勢を整えて、もう一度。",Vector2(210,126),13,DIM)
@@ -1734,8 +1840,10 @@ func draw_result():
 	elif mode=="clear" and has_ocean_route():
 		japanese("ENTER / A：第3面へ    R / X：もう一度",Vector2(178,270),13,WHITE)
 	else:
-		centered("ENTER / A : FLY AGAIN",269,WHITE)
-	centered(("ESC / B : TITLE" if mode=="clear" and current_stage==1 and bio_route else "ESC : TITLE"),289,DIM)
+		if mode=="clear" and has_garden_route():
+			japanese("ENTER / A：第4面のブリーフィング    R / X：もう一度",Vector2(119,270),13,WHITE)
+		else: centered("ENTER / A : FLY AGAIN",269,WHITE)
+	centered(("ESC / B : TITLE" if mode=="clear" and bio_route and current_stage in [1,2,3] else "ESC : TITLE"),289,DIM)
 
 # Temporary first-stage comms; established selection art is reused without
 # altering originals. The Muu illustration is an explicit swappable stand-in.

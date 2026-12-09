@@ -338,3 +338,7 @@ Official title: **曼珠沙華（MANJUSHAGE）**. Characters: **コルミィ / �
 ## 2026-12-08 — 第3面の整備台
 - 基準 main: `4dcb046`。参照: `AGENTS.md`、`docs/manjushage/{INDEX,CODEX_HANDOFF,NEXT_ACTION,CODEX_VISUAL_ALIGNMENT_PROMPT,BACKGROUND_GIMMICKS_64_CONCEPTS}.md`、N-003と台詞台帳（`366653c`）。
 - 花守の攻撃後に背景として整備台が上がり、小説の記録 D03_007 を表示。座席の灯りが順に入り、通常ウェーブ前に字幕を閉じる。採用機体のひねり、花弁弾・当たり判定・射撃・進行を維持。Godot 4.6で1〜3人の移動・射撃・無傷通過・ウェーブ再開と実画面を検証。Windows実機・物理パッドは未検証。
+
+## 2026-12-09 — 第4面ブリーフィングと食感レポート
+- 基準 main: `3320c07`。参照: `AGENTS.md`、`docs/manjushage/NEXT_ACTION.md`、`briefing_progress.gd`、`mafio_archive.gd`。第3面終了時から今の1〜3人の操縦士で第4面に進む。操縦士を入れ替えられ、リザルトに戻ればリトライできる。
+- 図鑑を新設せず、既存の捕食件数を使う。実戦のマフィオの捕食・保存・再読込で散華器官の食感を確認。未捕食、空の記録、マフィオなしの出撃、1〜3人の面移行、1〜3面の回帰をGodot 4.6で確認。Windows実機・物理パッドは未検証。第4面は既存試作のまま。
