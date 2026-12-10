@@ -27,6 +27,14 @@ func run():
 	assert(Garden.LINE_ID=="D03_001" and Garden.LINE=="待って。花壇の中央を飛ばないで")
 	assert(Garden.RECORDING_ID=="D03_007" and Garden.RECORDING=="急ぐときほど、帰る道を残せ")
 	assert(game.visual.garden_panorama!=null)
+	for asset in [Garden.ROOT_TRUNK,Garden.ROOT_CABLES,Garden.ROOT_GEAR]:
+		var pixels: Image=asset.get_image()
+		assert(pixels.get_pixel(0,0).a==0.0 and pixels.get_used_rect().has_area())
+	assert(game.garden.root_progress(88,100,false)==0.0)
+	assert(game.garden.root_progress(92,100,false)>0.0 and game.garden.root_progress(92,100,false)<1.0)
+	assert(game.garden.root_progress(95,100,true)==0.0)
+	assert(game.garden.root_progress(95,100,false)==1.0)
+
 	game.briefing_progress.save_path="user://test_garden_opening.cfg"
 	for count in [1,2,3]:
 		game.count=count
@@ -83,8 +91,33 @@ func run():
 		assert(not game.garden.recording(game.elapsed) and not game.enemies.is_empty(),"The recording ends and the existing wave begins")
 		tick(game,2.3)
 		assert(not game.garden.stand_visible(game.elapsed))
+		# Roots are backdrop-only: continue normal late travel, spawn,
+		# shoot and leave the boss/briefing threshold unchanged.
+		game.gates_done=2
+		game.vertical.done=true
+		game.travel=game.stage_length()*.938
+		game.enemies.clear()
+		game.shots.clear()
+		game.wave_timer=.3
+		game.players[0].pos=Vector2(380,195)
+		game.players[0].inv=0
+		var hp: int=game.players[0].hp
+		held(KEY_DOWN,true)
+		held(KEY_Z,true)
+		tick(game,.12)
+		held(KEY_DOWN,false)
+		held(KEY_Z,false)
+		assert(game.players[0].pos.y>195 and game.players[0].hp==hp and not game.bullets.is_empty())
+		tick(game,.32)
+		assert(not game.enemies.is_empty() and game.boss.is_empty())
+		game.travel=game.stage_length()
+		tick(game,.04)
+		assert(not game.boss.is_empty())
+		game.replay_with_current_pilots()
+		assert(game.garden.root_progress(game.travel,game.stage_length(),game.vertical.active)==0.0)
+
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_garden_opening.cfg"))
-	print("GARDEN PASS: ocean retry, pilot carryover at clear, exact line first, three real fans with side lanes, garden retry, verbatim recording, rising deck and three seat lights, movement/fire, first regular wave, 1–3 players")
+	print("GARDEN PASS: ocean retry, pilot carryover at clear, exact line first, three real fans with side lanes, garden retry, verbatim recording, rising deck and three seat lights, movement/fire, first regular wave, late scenery with no damage or wave changes, 1–3 players")
 	quit(0)
