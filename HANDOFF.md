@@ -342,3 +342,7 @@ Official title: **曼珠沙華（MANJUSHAGE）**. Characters: **コルミィ / �
 ## 2026-12-09 — 第4面ブリーフィングと食感レポート
 - 基準 main: `3320c07`。参照: `AGENTS.md`、`docs/manjushage/NEXT_ACTION.md`、`briefing_progress.gd`、`mafio_archive.gd`。第3面終了時から今の1〜3人の操縦士で第4面に進む。操縦士を入れ替えられ、リザルトに戻ればリトライできる。
 - 図鑑を新設せず、既存の捕食件数を使う。実戦のマフィオの捕食・保存・再読込で散華器官の食感を確認。未捕食、空の記録、マフィオなしの出撃、1〜3人の面移行、1〜3面の回帰をGodot 4.6で確認。Windows実機・物理パッドは未検証。第4面は既存試作のまま。
+
+## 2026-12-10 — 第3面終盤の背景
+- 基準 main: `f2af162`。参照: `AGENTS.md`、`docs/manjushage/NEXT_ACTION.md`、N-003草稿、`BACKGROUND_GIMMICKS_64_CONCEPTS.md`。歯車とケーブルの主幹は背景のみで、ボス名や物語は決めない。
+- 横スクロールの進行度で背景に追加し、当たり判定とプレイヤーの射撃より後ろ。透明PNGの寸法、ピボット、原本と再生成は `art/active/stage03/roots/README.md`。Godot 4.6で1〜3人の終盤進行・通常ウェーブ・ボス開始、再挑戦、機体と第4面ブリーフィングを確認。Windows実機・物理パッドは未検証。

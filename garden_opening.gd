@@ -18,6 +18,9 @@ const FAN_ANGLES := [-.21,-.105,0.0,.105,.21]
 const BED_Y := 187.0
 const PETAL := "garden_petal"
 const GUARDIAN_ART = preload("res://art/active/stage03/hanamori.png")
+const ROOT_TRUNK = preload("res://art/active/stage03/roots/trunk.png")
+const ROOT_CABLES = preload("res://art/active/stage03/roots/cable_roots.png")
+const ROOT_GEAR = preload("res://art/active/stage03/roots/gear.png")
 const TEAL := Color("a6e8ce")
 const GOLD := Color("ffda9e")
 var fired := 0
@@ -156,6 +159,34 @@ func draw_stand(g, t: float):
 		var dust := p+Vector2(-72+i*11+sin(i+tick*.06)*4,-tick*.58)
 		panel(g,dust,1,Rect2(0,0,2,1),Color("9ac0aa",.18*hatch*(1-exit)*(1-tick/60)))
 
+# Stage 3 scenery only. No entities or signals are written; replay
+# naturally starts hidden because progress is derived from actual travel.
+func root_progress(travel: float, stage_length: float, vertical_active: bool) -> float:
+	if vertical_active or stage_length<=0: return 0.0
+	return smoothstep(.887,.947,travel/stage_length)
+
+func draw_late_roots(g, travel: float, t: float):
+	var progress := root_progress(travel,g.stage_length(),g.vertical.active)
+	if progress<=0.0: return
+	var opacity := .85*smoothstep(0.0,.26,progress)
+	if not g.boss.is_empty():
+		opacity *= lerpf(1.0,.55,smoothstep(0.0,3.0,float(g.boss.get("age",0))))
+	var anchor := Vector2(roundf(665-142*progress),277)
+	var reach := lerpf(.28,1.28,progress)
+	var coil := roundf(2.5*sin(t*1.4))*progress
+	var cable_size := Vector2(roundf(186*reach),roundf(50*lerpf(.6,1,progress)))
+	var cable_dest := Rect2((anchor-Vector2(cable_size.x-16,9-coil)).round(),cable_size)
+	g.draw_texture_rect(ROOT_CABLES,cable_dest,false,Color(1,1,1,opacity*.89))
+	g.draw_texture(ROOT_TRUNK,anchor-Vector2(78,170),Color(1,1,1,opacity))
+	var sockets := [Vector2(-42,-104),Vector2(22,-121),Vector2(-6,-149)]
+	for i in range(sockets.size()):
+		var outward := float(i-1)
+		var open_pos: Vector2 = (anchor+sockets[i]+Vector2(10,24)*(1-progress)*outward).round()
+		var gear_scale := .6+progress*.32 if i==1 else .43+progress*.25
+		g.draw_set_transform(open_pos,t*(.56 if i==1 else -.36)+i,Vector2.ONE*gear_scale)
+		g.draw_texture(ROOT_GEAR,Vector2(-18,-18),Color(1,1,1,opacity*.91))
+	g.draw_set_transform(Vector2.ZERO)
+
 func draw(g, panorama: Texture2D):
 	var t: float = g.elapsed
 	var x_scroll: float = g.travel
@@ -174,6 +205,7 @@ func draw(g, panorama: Texture2D):
 		g.draw_polyline(PackedVector2Array([Vector2(x,305),Vector2(x+20,y+29),Vector2(x+74,y),Vector2(x+121,y+9)]),col,3)
 		g.draw_polyline(PackedVector2Array([Vector2(x+9,304),Vector2(x+28,y+33),Vector2(x+75,y+8)]),Color("141f36",.75),4)
 		draw_gear(g,Vector2(x+87,69+(i*29)%68),10+(i%3)*4,t*.18+i,Color("91aeb5",.30*emer))
+	draw_late_roots(g,x_scroll,t)
 	draw_stand(g,t)
 	# Repeating thin flowerbeds travel faster than the skyline.
 	for i in range(9):
