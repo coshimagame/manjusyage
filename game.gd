@@ -43,6 +43,8 @@ var briefing_stage=1
 var briefing_back="clear"
 var briefing_slot=0
 var briefing_chars=[0,1,2]
+const MUU_HANDOFF_SECONDS := 5.4
+var muu_handoff_time := 0.0
 const CONTROL_LINES = [
 	[true, "帰還を確認した。まず機体を休ませよう。"],
 	[false, "了解。赤い光の向こうに、まだ道が見える。"],
@@ -567,6 +569,8 @@ func _input(event):
 			if key in [KEY_ENTER,KEY_SPACE]: continue_from_garden()
 			elif key == KEY_R: replay_with_current_pilots()
 			elif key == KEY_ESCAPE: mode="menu"; track("title")
+		elif mode == "muu_handoff":
+			if key in [KEY_ENTER,KEY_SPACE,KEY_ESCAPE]: mode="briefing"
 		elif mode == "briefing":
 			if key in [KEY_LEFT,KEY_A]: cycle_character(-1)
 			elif key in [KEY_RIGHT,KEY_D]: cycle_character(1)
@@ -656,6 +660,9 @@ func continue_from_garden():
 	if mode!="clear" or not has_garden_route() or result_delay>0.0 or not briefing_progress.can_launch(4): return
 	briefing_back="clear"
 	open_briefing(4)
+	muu_handoff_time=0.0
+	load_control_muu()
+	mode="muu_handoff"
 
 func open_briefing_archive():
 	if mode!="briefing" or briefing_stage!=4 or not briefing_progress.feature_available("mafio"): return
@@ -675,9 +682,12 @@ func open_control_room():
 	control_pilot = int(briefing_chars[0])
 	control_line = 0
 	control_scroll = 0.0
+	load_control_muu()
+	mode = "intermission"
+
+func load_control_muu():
 	var path := "res://art/active/intermission_muu.png"
 	control_muu = ui_texture("intermission_muu", path) if FileAccess.file_exists(path) or ResourceLoader.exists(path) else null
-	mode = "intermission"
 
 func advance_control_room():
 	if control_line + 1 < CONTROL_LINES.size():
@@ -763,6 +773,7 @@ func _process(dt):
 			calibration_ready=not binding_down(calibration_device,calibration_previous)
 		queue_redraw()
 		return
+	var handoff_pad_consumed := false
 	for device in Input.get_connected_joypads():
 		var start = pad_action_edge(device,"start",JOY_BUTTON_START)
 		var a = pad_action_edge(device,"fire",JOY_BUTTON_A)
@@ -772,6 +783,8 @@ func _process(dt):
 		var right = pad_action_edge(device,"right",JOY_BUTTON_DPAD_RIGHT)
 		var up = pad_action_edge(device,"up",JOY_BUTTON_DPAD_UP)
 		var down = pad_action_edge(device,"down",JOY_BUTTON_DPAD_DOWN)
+		# Sample every pad edge, but do not let a second pad skip or launch on the same frame.
+		if handoff_pad_consumed: continue
 		if mode == "menu":
 			if left: count=maxi(1,count-1)
 			if right: count=mini(3,count+1)
@@ -811,9 +824,15 @@ func _process(dt):
 			elif x: replay_with_current_pilots()
 			elif b: mode="menu"; track("title")
 		elif mode == "clear" and has_garden_route():
-			if start or a: continue_from_garden()
+			if start or a:
+				continue_from_garden()
+				handoff_pad_consumed=mode=="muu_handoff"
 			elif x: replay_with_current_pilots()
 			elif b: mode="menu"; track("title")
+		elif mode == "muu_handoff":
+			if a or start or b:
+				mode="briefing"
+				handoff_pad_consumed=true
 		elif mode == "briefing":
 			if b: mode=briefing_back
 			elif x: open_briefing_archive()
@@ -830,7 +849,9 @@ func _process(dt):
 			if b: launch_from_briefing()
 			elif start or a: advance_control_room()
 		elif start or a: start_game()
-	if mode == "play":
+	if mode == "muu_handoff":
+		update_muu_handoff(dt)
+	elif mode == "play":
 		update_game(minf(dt,.05))
 	elif mode == "menu":
 		travel += dt*14
@@ -1297,6 +1318,9 @@ func background():
 		draw_rect(Rect2(x+30,top+12,3,23),Color("58b4bb"))
 
 func _draw():
+	if mode=="muu_handoff":
+		draw_muu_handoff()
+		return
 	if mode=="briefing":
 		draw_stage_briefing()
 		return
@@ -1576,6 +1600,63 @@ func draw_mafio_status(p,accent):
 	japanese("捕食記録  "+str(mafio_archive.total_unlocked())+" / "+str(MafioArchive.ENTRIES.size())+" 種",Vector2(38,254),15,WHITE)
 	text_at("E / X : ENEMY ARCHIVE",Vector2(38,284),Color("dfbdf7"))
 	japanese("消化が終わると、食べた敵の技を自分の弾として再現する。",Vector2(38,324),13,WHITE)
+
+func update_muu_handoff(dt: float):
+	muu_handoff_time=minf(MUU_HANDOFF_SECONDS,muu_handoff_time+dt)
+	if muu_handoff_time>=MUU_HANDOFF_SECONDS: mode="briefing"
+
+func draw_muu_handoff():
+	var t := muu_handoff_time
+	var amber := Color("ffcf83")
+	var cyan := Color("80cbd0")
+	draw_rect(Rect2(0,0,W,H),Color("111a29"))
+	if visual.garden_panorama:
+		draw_texture_rect(visual.garden_panorama,Rect2(0,48,W,238),false,Color(.66,.78,.81,.42))
+	draw_rect(Rect2(24,27,592,37),Color("101a2b",.92))
+	text_at("GARDEN RELAY 03  /  ARCHIVE LINK",Vector2(36,42),cyan,2)
+	var case_rect := Rect2(40,86,370,200)
+	draw_rect(case_rect,Color("152132",.94))
+	draw_rect(case_rect,Color("456070"),false,1)
+	draw_rect(Rect2(51,96,348,152),Color("172a3a"))
+	draw_rect(Rect2(51,96,348,2),Color("68838b"))
+	var face := Rect2(438,86,160,200)
+	draw_rect(face,Color("171e2e",.94))
+	draw_rect(face,Color("866754"),false,1)
+	var port := Rect2(452,98,132,127)
+	if control_muu:
+		draw_texture_rect(control_muu,port,false,Color(.88,.85,.82))
+	else:
+		draw_control_silhouette(port.get_center(),amber)
+	japanese("ムゥ",Vector2(452,261),16,amber)
+	var contact := Vector2(366,217)
+	var tap := smoothstep(.45,1.35,t)*(1.0-smoothstep(1.57,2.30,t))
+	var tip := contact+Vector2(1,-1)+Vector2(123,-52)*(1.0-tap)
+	# Rectilinear outline keeps the tiny service probe legible at native pixels.
+	if t>0.28 and t<2.50:
+		var tail := tip+Vector2(61,-27)
+		draw_line(tip,tail,Color("101925"),10)
+		draw_line(tip+Vector2(8,-3),tail,Color("ac9b88"),6)
+		draw_line(tip+Vector2(33,-14),tail,Color("5b5a68"),8)
+		draw_rect(Rect2(tip-Vector2(2,2),Vector2(4,4)),amber)
+	var scan := smoothstep(1.41,3.54,t)
+	for i in range(3):
+		var x := 107+i*112
+		var lit := smoothstep(1.64+i*.50,1.88+i*.50,t)
+		draw_rect(Rect2(x-36,120,72,66),Color("213448").lerp(Color("345762"),lit))
+		draw_rect(Rect2(x-36,120,72,66),Color("425867").lerp(amber,lit*.64),false,1)
+		if i<count:
+			var id: int = briefing_chars[i]
+			visual.ship(self,{"pos":Vector2(x,152),"character":id,"color":i},i)
+		draw_rect(Rect2(x-10,195,20,4),Color("404c57").lerp(amber,lit))
+		draw_line(Vector2(x,201),Vector2(x,217),Color("394e5c").lerp(amber,lit*.55))
+	draw_rect(Rect2(99,216,269,3),Color("394e5c"))
+	draw_rect(Rect2(368-269*scan,216,269*scan,3),amber)
+	draw_rect(Rect2(contact-Vector2(5,5),Vector2(10,10)),Color("587583").lerp(amber,scan))
+	if t>=3.54:
+		japanese("ごちそうさま図鑑",Vector2(111,274),17,Color(amber,smoothstep(3.54,4.01,t)))
+	else:
+		text_at("SIGNAL CHECK",Vector2(136,260),cyan)
+	japanese("ENTER / A　または　ESC / B：演出を飛ばす",Vector2(164,337),12,Color("c2d1da"))
 
 func draw_stage_briefing():
 	var accent := Color("ffd68d")

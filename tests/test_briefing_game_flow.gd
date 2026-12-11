@@ -77,7 +77,19 @@ func run():
 		assert(game.mode=="clear")
 		game.result_delay=0
 		key(game,KEY_ENTER)
-		assert(game.mode=="briefing" and game.briefing_stage==4)
+		assert(game.mode=="muu_handoff" and game.briefing_stage==4 and game.current_stage==3)
+		assert(game.briefing_chars.slice(0,n)==pilots)
+		key(game,KEY_E)
+		assert(game.mode=="muu_handoff")
+		if n==1:
+			game.update_muu_handoff(game.MUU_HANDOFF_SECONDS-.25)
+			assert(game.mode=="muu_handoff")
+			game.update_muu_handoff(.26)
+		elif n==2:
+			key(game,KEY_ESCAPE)
+		else:
+			key(game,KEY_ENTER)
+		assert(game.mode=="briefing" and game.current_stage==3)
 		assert(game.briefing_chars.slice(0,n)==pilots)
 		assert(game.briefing_chars.has(0) and game.briefing_chars.has(1) and game.briefing_chars.has(2))
 		key(game,KEY_E)
@@ -93,6 +105,9 @@ func run():
 		game.finish(true)
 		game.result_delay=0
 		key(game,KEY_ENTER)
+		assert(game.mode=="muu_handoff" and game.muu_handoff_time==0)
+		key(game,KEY_ENTER)
+		assert(game.mode=="briefing" and game.current_stage==3)
 		key(game,KEY_ENTER)
 		assert(game.mode=="play" and game.current_stage==4)
 		assert(game.players.map(func(p):return p.character)==pilots)
