@@ -10,6 +10,9 @@ var vertical_hulls: Array[AtlasTexture] = []
 var stage_concepts: Texture2D
 var garden_panorama: Texture2D
 var red_echo_panorama: Texture2D
+const SKY_FAR = preload("res://art/active/stage04/sky/far.png")
+const SKY_NEAR = preload("res://art/active/stage04/sky/near.png")
+const SKY_BRIDGE = preload("res://art/active/stage04/sky/bridge.png")
 var creatures=[]
 var blasts=[]
 var hits=[]
@@ -121,26 +124,51 @@ func explode(pos,amount):
 	var size=2 if amount>=80 else (1 if amount>=28 else 0)
 	if blasts.size()<24:blasts.append({"pos":pos,"size":size,"age":0.0,"life":[.7,1.1,2.7][size]})
 
+func sky_corridor(g, travel: float):
+	var separation := smoothstep(0.0, 400.0, travel)
+	for i in range(45):
+		var shade := Color("222c5c").lerp(Color("766685"), smoothstep(0.0, 1.0, i / 44.0))
+		g.draw_rect(Rect2(0,i*8,640,8),shade)
+	# Low contrast, tiered arc for a dawn sun; no overlay on the action.
+	var sun := Vector2(480-floorf(travel*.017),109)
+	for i in range(21):
+		var half_width := floorf(sqrt(maxf(0.0,42.0*42.0-pow(i*4-40,2))))
+		g.draw_rect(Rect2(sun.x-half_width,sun.y+i*4-40,half_width*2,4),Color("c89b8a",.35-i*.011))
+	sky_bank(g,SKY_FAR, travel*.12-90.0, floorf(52.0-28.0*separation))
+	sky_bank(g,SKY_NEAR, travel*.32+43.0, floorf(52.0+45.0*separation))
+	for i in range(2):
+		var x := floorf(fposmod(595.0+i*552.0-travel*.78,1104.0))-456.0
+		g.draw_texture_rect(SKY_BRIDGE,Rect2(x,105+i*74,456,186),false,Color(1,1,1,.64))
+
+func sky_bank(g, texture: Texture2D, phase: float, y: float):
+	var x := -floorf(fposmod(phase,800.0))
+	g.draw_texture_rect(texture,Rect2(x,y,800,352),false)
+	g.draw_texture_rect(texture,Rect2(x+800,y,800,352),false)
+
 func background(g, scroll_offset: float = 0.0, scenery_only: bool = false):
 	var travel := float(g.travel) + scroll_offset
-	g.draw_rect(Rect2(0,0,640,360),Color("080d21"))
-	g.draw_texture(cosmos,Vector2(-36-floor(sin(travel*.0006)*24),-36),Color(.63,.65,.78,1))
-	if g.bio_route and g.current_stage == 1 and g.mode != "menu" and (scenery_only or not g.vertical.active):
-		if red_echo_panorama:
-			var drift := floorf(sin(travel * .0009) * 19.0)
-			g.draw_texture_rect(red_echo_panorama, Rect2(drift - 38, 40, 716, 172), false, Color(1, .77, .83, .81), false)
-		red_echo_roots(g,travel)
+	# Stage 4 swaps only the scenery; hazardous terrain is drawn below for both.
+	if g.bio_route and g.current_stage == 4 and g.mode in ["play","pause","clear","over"]:
+		sky_corridor(g, travel)
 	else:
-		for i in range(5):
-			var x=fposmod(i*193-travel*.11,960)-160
-			var points=PackedVector2Array()
-			for j in range(13):points.append(Vector2(x+j*8,110+(i*67)%150+sin(j*.19+i)*36+sin(g.clock*.6+i)*3))
-			g.draw_polyline(points,Color(.3,.18,.32,.34),5)
-			g.draw_polyline(points,Color(.54,.3,.37,.25),1)
-	for i in range(24):
-		var x=fposmod(i*139-travel*.25,700)-30
-		var y=fposmod(i*47+(g.clock*11 if g.vertical.active else sin(g.clock*.6+i)*5),290)+40
-		g.draw_line(Vector2(x,y),Vector2(x+2,y-1),Color(.6,.43,.49,.35))
+		g.draw_rect(Rect2(0,0,640,360),Color("080d21"))
+		g.draw_texture(cosmos,Vector2(-36-floor(sin(travel*.0006)*24),-36),Color(.63,.65,.78,1))
+		if g.bio_route and g.current_stage == 1 and g.mode != "menu" and (scenery_only or not g.vertical.active):
+			if red_echo_panorama:
+				var drift := floorf(sin(travel * .0009) * 19.0)
+				g.draw_texture_rect(red_echo_panorama, Rect2(drift - 38, 40, 716, 172), false, Color(1, .77, .83, .81), false)
+			red_echo_roots(g,travel)
+		else:
+			for i in range(5):
+				var x=fposmod(i*193-travel*.11,960)-160
+				var points=PackedVector2Array()
+				for j in range(13):points.append(Vector2(x+j*8,110+(i*67)%150+sin(j*.19+i)*36+sin(g.clock*.6+i)*3))
+				g.draw_polyline(points,Color(.3,.18,.32,.34),5)
+				g.draw_polyline(points,Color(.54,.3,.37,.25),1)
+		for i in range(24):
+			var x=fposmod(i*139-travel*.25,700)-30
+			var y=fposmod(i*47+(g.clock*11 if g.vertical.active else sin(g.clock*.6+i)*5),290)+40
+			g.draw_line(Vector2(x,y),Vector2(x+2,y-1),Color(.6,.43,.49,.35))
 	if scenery_only or g.mode=="menu":return
 	if g.vertical.active:
 		for side in [0,1]:
